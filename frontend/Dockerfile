@@ -13,6 +13,9 @@ FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 ENV API_BASE_URL=/api
+ENV BACKEND_ADDRESS=backend:8080
+# Makes the image fill in NGINX_LOCAL_RESOLVERS from the container's own DNS settings.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 ENV SIGN_IN_REQUIRED=false
 ENV DEMO_MODE=false
 EXPOSE 8080

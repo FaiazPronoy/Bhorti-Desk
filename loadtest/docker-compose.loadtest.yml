@@ -31,7 +31,7 @@ services:
 
   k6:
     profiles: ["two-backends"]
-    image: grafana/k6:latest
+    image: grafana/k6:2.4.0
     volumes:
       - ./loadtest:/scripts:ro
       - ./loadtest/results:/results

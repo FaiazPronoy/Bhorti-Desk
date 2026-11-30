@@ -1,3 +1,9 @@
+# A proxy in front of this one may already have ended HTTPS. Pass on what it said.
+map $http_x_forwarded_proto $client_scheme {
+    default $scheme;
+    "~^https?$" $http_x_forwarded_proto;
+}
+
 server {
     listen 8080;
     server_name _;
@@ -5,7 +11,13 @@ server {
     server_tokens off;
 
     gzip on;
-    gzip_types text/css application/javascript image/svg+xml;
+    gzip_min_length 512;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # The backend's address is looked up again every few seconds, so a recreated backend
+    # container is found without restarting this one.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=5s ipv6=off;
+    set $backend "${BACKEND_ADDRESS}";
 
     # add_header in a location replaces the ones from the server block, so the
     # security headers are written out in each location.
@@ -17,15 +29,26 @@ server {
         return 200 'window.__RUNTIME_CONFIG__ = { apiBaseUrl: "${API_BASE_URL}", signInRequired: "${SIGN_IN_REQUIRED}" === "true", demoMode: "${DEMO_MODE}" === "true" };';
     }
 
+    # Counters are for whoever runs the server, not for the public.
+    location = /api/metrics {
+        return 404;
+    }
+
     # The API, at the same origin as the page. The backend sees the real client address
-    # for its rate limits.
+    # for its rate limits, and the address with its port for the link in the slip QR.
     location /api/ {
-        proxy_pass http://backend:8080/;
-        proxy_set_header Host $host;
+        rewrite ^/api/(.*)$ /$1 break;
+        proxy_pass http://$backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Proto $client_scheme;
+        # A rush may wait its turn at one class for longer than a minute's default.
+        proxy_read_timeout 120s;
         client_max_body_size 2m;
-        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
     }
 
     location /assets/ {
@@ -42,7 +65,7 @@ server {
         add_header Referrer-Policy "no-referrer" always;
         add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
         add_header Cross-Origin-Opener-Policy "same-origin" always;
-        add_header Content-Security-Policy "default-src 'self'; connect-src 'self' http: https:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
+        add_header Content-Security-Policy "default-src 'self'; connect-src 'self' http: https:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" always;
         try_files $uri /index.html;
     }
 }
