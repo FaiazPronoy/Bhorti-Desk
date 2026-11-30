@@ -100,10 +100,8 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
         //    The same statement reads the admission window: a class inside a session only
         //    takes applications while it is open. A class with no session (every class
         //    from the original POST /classes) is always open. Database clock only.
-        var locked = await connection.QuerySingleOrDefaultAsync<(int TotalSeats, bool WindowOpen)?>("""
-            select c.total_seats,
-                   c.closed_at is null
-                   and (s.id is null or (s.status = 'PUBLISHED' and s.opens_at <= clock_timestamp() and s.closes_at > clock_timestamp())) as window_open
+        var locked = await connection.QuerySingleOrDefaultAsync<(int TotalSeats, bool WindowOpen)?>($"""
+            select c.total_seats, {AdmissionWindow.IsOpenSql} as window_open
               from admission_classes c
               left join admission_sessions s on s.id = c.session_id
              where c.id = @classId
@@ -127,17 +125,13 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
             """, new { classId }, transaction);
 
         // 2a. People on the waiting list get a freed seat before anyone new. This is also
-        //     how an offer still happens when the background worker is not running. One
-        //     cheap question first, so a class with nobody waiting pays for one query only.
-        const string lineIsWaitingSql = """
-            select exists (select 1 from waitlist_entries where admission_class_id = @classId and status = 'WAITING')
-            """;
-        var lineIsWaiting = await connection.ExecuteScalarAsync<bool>(lineIsWaitingSql, new { classId }, transaction);
-        var offered = 0;
-        if (lineIsWaiting)
+        //     how an offer still happens when the background worker is not running. The
+        //     offers are kept even when this applicant is refused below.
+        var offered = await waitlistOffers.OfferUnderLockAsync(connection, transaction, classId, totalSeats);
+        async Task<AdmissionRuleException> RefuseAsync(AdmissionRuleException refusal)
         {
-            offered = await waitlistOffers.OfferUnderLockAsync(connection, transaction, classId, totalSeats);
-            lineIsWaiting = await connection.ExecuteScalarAsync<bool>(lineIsWaitingSql, new { classId }, transaction);
+            if (offered > 0) await transaction.CommitAsync();
+            return refusal;
         }
 
         // 3. One active application or admission per student per class.
@@ -148,20 +142,20 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
             """, new { classId, studentId }, transaction);
         if (existingHoldId is not null)
         {
-            // Offers made above are kept even though this request is refused.
-            if (offered > 0) await transaction.CommitAsync();
-            throw AdmissionRuleException.AlreadyApplied(existingHoldId);
+            throw await RefuseAsync(AdmissionRuleException.AlreadyApplied(existingHoldId));
         }
 
         // 3. (continued) While anyone is still waiting in line for this class, a newcomer
         //    cannot take a seat. Without this, a seat freed by a cancel that commits in the
         //    middle of this transaction (cancel does not take the class lock) would go to the
         //    newcomer instead of the next person in line.
+        var lineIsWaiting = await connection.ExecuteScalarAsync<bool>("""
+            select exists (select 1 from waitlist_entries where admission_class_id = @classId and status = 'WAITING')
+            """, new { classId }, transaction);
         if (lineIsWaiting)
         {
-            if (offered > 0) await transaction.CommitAsync();
             SeasonMetrics.SeatConflict();
-            throw AdmissionRuleException.ClassFull();
+            throw await RefuseAsync(AdmissionRuleException.ClassFull());
         }
 
         // 3a. A hold that ran out without payment blocks the same class for a while.
@@ -178,7 +172,7 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
                 """, new { classId, studentId, cooldown = settings.HoldCooldownSeconds }, transaction);
             if (waitSeconds is > 0)
             {
-                throw AdmissionRuleException.Cooldown(waitSeconds.Value);
+                throw await RefuseAsync(AdmissionRuleException.Cooldown(waitSeconds.Value));
             }
         }
 
@@ -193,7 +187,7 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
                 """, new { studentId }, transaction);
             if (familyHolds >= settings.MaxActiveHoldsPerGuardian)
             {
-                throw AdmissionRuleException.TooManyHolds(settings.MaxActiveHoldsPerGuardian);
+                throw await RefuseAsync(AdmissionRuleException.TooManyHolds(settings.MaxActiveHoldsPerGuardian));
             }
         }
 
@@ -206,7 +200,7 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
         if (takenSeats >= totalSeats)
         {
             SeasonMetrics.SeatConflict();
-            throw AdmissionRuleException.ClassFull();
+            throw await RefuseAsync(AdmissionRuleException.ClassFull());
         }
 
         // 5. Take the seat. The expiry comes from the database clock, in whole seconds,

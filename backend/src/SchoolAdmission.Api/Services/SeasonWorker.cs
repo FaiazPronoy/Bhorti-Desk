@@ -42,10 +42,9 @@ public class SeasonWorker(IServiceScopeFactory scopes, NpgsqlDataSource dataSour
             var classIds = await connection.QueryAsync<Guid>(
                 "select distinct admission_class_id from waitlist_entries where status = 'WAITING'");
             var offered = 0;
-            foreach (var classId in classIds) offered += await waitlist.OfferForClassAsync(connection, classId);
+            foreach (var classId in classIds) offered += await waitlist.TryOfferForClassAsync(connection, classId);
             if (offered > 0)
             {
-                SeasonMetrics.AddOffers(offered);
                 logger.LogInformation("Offered {Count} freed seats from waiting lists", offered);
             }
 
