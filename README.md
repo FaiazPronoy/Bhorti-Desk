@@ -8,7 +8,7 @@ First come, first served, with a fair waiting list. However many people apply at
 |---|---|
 | **Type** | Portfolio project, built from a take-home assignment |
 | **Made by** | Faiaz Abrar Zaman Pronoy |
-| **Docs** | [Assumptions](ASSUMPTIONS.md), [Architecture](docs/architecture.md), [Security review](docs/security.md) |
+| **Docs** | [Architecture](docs/architecture.md), [Security review](docs/security.md) |
 
 | | |
 |---|---|
