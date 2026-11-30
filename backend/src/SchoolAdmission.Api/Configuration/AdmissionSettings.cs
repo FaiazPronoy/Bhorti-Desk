@@ -33,7 +33,13 @@ public class AdmissionSettings
     // Shared secret for signing sandbox payment callbacks and slip codes.
     public string PaymentSandboxSecret { get; init; } = DefaultLocalSecret;
     public string SlipSecret { get; init; } = DefaultLocalSecret;
+    // Both are printed in this public repository, so they protect nothing.
     public const string DefaultLocalSecret = "local-only-secret-change-me";
+    public const string DefaultLocalPassword = "change-this-local-password";
+
+    // The address of the web app, for the link in the slip's QR. Null: the address the
+    // request came from.
+    public string? PublicAppUrl { get; init; }
 
     // Off only for plain http on localhost. Behind HTTPS it must be on.
     public bool SecureCookies { get; init; } = true;
@@ -91,7 +97,21 @@ public class AdmissionSettings
             SeasonWorkerSeconds = PositiveOr(configuration["SEASON_WORKER_SECONDS"], 5, allowZero: true),
             PaymentSandboxSecret = NonEmptyOr(configuration["PAYMENT_SANDBOX_SECRET"], DefaultLocalSecret),
             SlipSecret = NonEmptyOr(configuration["SLIP_SECRET"], DefaultLocalSecret),
+            PublicAppUrl = PublicUrl(configuration["PUBLIC_APP_URL"], warnings),
         };
+        // Sign-in on and secure cookies on means a real deployment. Starting it with the
+        // public default secrets would let anyone forge a payment or a slip, so it stops.
+        if (settings.SignInRequired && settings.SecureCookies)
+        {
+            if (settings.PaymentSandboxSecret == DefaultLocalSecret || settings.SlipSecret == DefaultLocalSecret)
+            {
+                throw new InvalidOperationException("Set PAYMENT_SANDBOX_SECRET and SLIP_SECRET to your own values before turning sign-in on behind HTTPS.");
+            }
+            if (settings.AdminPassword == DefaultLocalPassword)
+            {
+                throw new InvalidOperationException("Set ADMIN_PASSWORD to your own value before turning sign-in on behind HTTPS.");
+            }
+        }
         if (settings.PaymentSandboxSecret == DefaultLocalSecret || settings.SlipSecret == DefaultLocalSecret)
         {
             settings.Warnings.Add("PAYMENT_SANDBOX_SECRET or SLIP_SECRET is the local default. Set both before anyone else can reach the app.");
@@ -106,6 +126,14 @@ public class AdmissionSettings
 
     private static int PositiveOr(string? value, int fallback, bool allowZero) =>
         int.TryParse(value, out var parsed) && (parsed > 0 || (allowZero && parsed == 0)) ? parsed : fallback;
+
+    private static string? PublicUrl(string? value, List<string> warnings)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        if (Uri.TryCreate(value.Trim(), UriKind.Absolute, out var url) && url.Scheme is "http" or "https") return value.Trim().TrimEnd('/');
+        warnings.Add($"PUBLIC_APP_URL is \"{value}\", which is not an http or https address. It is ignored.");
+        return null;
+    }
 
     private static string NonEmptyOr(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value;
 

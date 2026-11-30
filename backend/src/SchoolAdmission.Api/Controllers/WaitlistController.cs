@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolAdmission.Api.Auth;
 using SchoolAdmission.Api.Domain;
 using SchoolAdmission.Api.Errors;
+using SchoolAdmission.Api.Security;
 using SchoolAdmission.Api.Services;
 
 namespace SchoolAdmission.Api.Controllers;
@@ -10,6 +12,7 @@ namespace SchoolAdmission.Api.Controllers;
 public class WaitlistController(WaitlistService waitlist, NoticeService notices, StudentService students) : ControllerBase
 {
     [HttpPost("classes/{classId}/waitlist")]
+    [EnableRateLimiting(RateLimits.Apply)]
     public async Task<ActionResult<WaitlistPlace>> Join(string classId)
     {
         var studentId = StudentIdHeader.Read(Request);

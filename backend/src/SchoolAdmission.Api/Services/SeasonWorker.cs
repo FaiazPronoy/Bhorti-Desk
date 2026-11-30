@@ -10,6 +10,13 @@ namespace SchoolAdmission.Api.Services;
 public class SeasonWorker(IServiceScopeFactory scopes, NpgsqlDataSource dataSource, ILogger<SeasonWorker> logger) : BackgroundService
 {
     private const long WorkerLockKey = 20261124;
+
+    // Used sign-in codes and ended sessions are of no use to anyone after a day.
+    private const string RemoveOldSignInsSql = """
+        delete from otp_codes where created_at < clock_timestamp() - interval '1 day';
+        delete from user_sessions where coalesce(revoked_at, expires_at) < clock_timestamp() - interval '1 day';
+        """;
+
     public static TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -50,6 +57,7 @@ public class SeasonWorker(IServiceScopeFactory scopes, NpgsqlDataSource dataSour
 
             await notices.WriteTimedNoticesAsync(connection);
             await notices.SendPendingSmsAsync(connection);
+            await connection.ExecuteAsync(RemoveOldSignInsSql);
             return offered;
         }
         finally

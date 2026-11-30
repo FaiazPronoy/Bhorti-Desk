@@ -119,5 +119,30 @@ public class AdmissionRuleException(int statusCode, string code, string message,
     public static AdmissionRuleException SlipInvalid() =>
         new(StatusCodes.Status404NotFound, ApiErrorCode.SlipInvalid, "This slip code is not valid.");
 
+    public static AdmissionRuleException StudentInUse() =>
+        new(StatusCodes.Status409Conflict, ApiErrorCode.StudentInUse, "A student who has applied cannot be removed.");
+
+    public static AdmissionRuleException StaffExists() =>
+        new(StatusCodes.Status409Conflict, ApiErrorCode.StaffExists, "A school office account with this email already exists.");
+
+    public static AdmissionRuleException StaffNotFound() =>
+        new(StatusCodes.Status404NotFound, ApiErrorCode.StaffNotFound, "No school office account has this id.");
+
+    public static AdmissionRuleException PasswordWrong() =>
+        new(StatusCodes.Status400BadRequest, ApiErrorCode.PasswordWrong, "The current password is wrong.");
+
+    public static AdmissionRuleException DemoLocked() =>
+        new(StatusCodes.Status403Forbidden, ApiErrorCode.DemoLocked, "Accounts cannot be changed in the public demo.");
+
+    public static AdmissionRuleException DetailsRequired() =>
+        new(StatusCodes.Status409Conflict, ApiErrorCode.DetailsRequired, "Save the student's details before paying.");
+
+    public static AdmissionRuleException PaymentRequired() =>
+        new(StatusCodes.Status409Conflict, ApiErrorCode.PaymentRequired, "This class has a fee. Pay it to confirm the admission.");
+
+    public static AdmissionRuleException ApplicationIncomplete() =>
+        new(StatusCodes.Status409Conflict, ApiErrorCode.ApplicationIncomplete,
+            "The details, the photo and the birth certificate are needed before this application can be verified.");
+
     public int? RetryAfterSeconds { get; init; }
 }

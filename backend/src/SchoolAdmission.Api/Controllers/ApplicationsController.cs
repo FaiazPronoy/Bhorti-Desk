@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolAdmission.Api.Auth;
 using SchoolAdmission.Api.Contracts;
 using SchoolAdmission.Api.Domain;
 using SchoolAdmission.Api.Errors;
+using SchoolAdmission.Api.Security;
 using SchoolAdmission.Api.Services;
 
 namespace SchoolAdmission.Api.Controllers;
@@ -21,6 +23,7 @@ public class ApplicationsController(ApplicationService applications, StudentServ
     }
 
     [HttpPut("{holdId}/applicant")]
+    [EnableRateLimiting(RateLimits.Apply)]
     public async Task<ApplicationResponse> SaveApplicant(string holdId, [FromBody] ApplicantRequest? request)
     {
         var studentId = StudentIdHeader.Read(Request);
@@ -37,12 +40,12 @@ public class ClassRulesController(ApplicationService applications) : ControllerB
 {
     // Fees and age rules are public: a guardian sees them before applying.
     [HttpGet("season/class-rules")]
-    public Task<List<ClassRulesResponse>> List() => applications.ListRulesAsync();
+    public Task<List<PublicClassResponse>> List() => applications.ListRulesAsync();
 
     [HttpPut("office/classes/{classId}/rules")]
     public Task<ClassRulesResponse> Save(string classId, [FromBody] ClassRulesRequest? request)
     {
-        var staff = Access.Staff(HttpContext);
+        var staff = Access.Admin(HttpContext);
         if (!Guid.TryParse(classId, out var id)) throw AdmissionRuleException.ClassNotFound();
         return applications.SaveRulesAsync(staff, id, request);
     }

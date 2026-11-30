@@ -9,7 +9,7 @@ using SchoolAdmission.Api.Errors;
 
 namespace SchoolAdmission.Api.Services;
 
-public class SeatHoldService(AdmissionDatabase database, AdmissionSettings settings, WaitlistOffers waitlistOffers, ILogger<SeatHoldService> logger)
+public class SeatHoldService(AdmissionDatabase database, AdmissionSettings settings, WaitlistOffers waitlistOffers, Notices notices, ILogger<SeatHoldService> logger)
 {
     // Every read of a hold goes through this select, so the status is always the effective one.
     private static readonly string HoldSelectSql = $"""
@@ -214,6 +214,7 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
                       clock_timestamp() as server_time,
                       (select name from admission_classes where id = @classId) as class_name
             """, new { holdId, classId, studentId, holdSeconds = settings.HoldDurationSeconds }, transaction);
+        await notices.AddAsync(connection, transaction, holdId, Notices.Held);
 
         await transaction.CommitAsync();
 
@@ -277,6 +278,8 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
                    for update of c
                 """, new { holdId }, transaction);
 
+            if (settings.SignInRequired) await RequireReadyToConfirmAsync(connection, transaction, holdId, studentId);
+
             // confirmedSeats is a count of CONFIRMED rows, so confirming the same hold twice
             // can only count it once.
             changedRows = await connection.ExecuteAsync("""
@@ -284,6 +287,7 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
                  where id = @holdId and student_birth_registration_number = @studentId
                    and status = 'HELD' and expires_at > clock_timestamp()
                 """, new { holdId, studentId }, transaction);
+            if (changedRows == 1) await notices.AddAsync(connection, transaction, holdId, Notices.Paid);
 
             await transaction.CommitAsync();
         }
@@ -306,6 +310,22 @@ public class SeatHoldService(AdmissionDatabase database, AdmissionSettings setti
             _ when !isRetry => await ConfirmAsync(holdId, studentId, isRetry: true),
             _ => throw AdmissionRuleException.Expired(),
         };
+    }
+
+    // Only with sign-in on, which is how a real school runs. On default settings this
+    // endpoint is the original contract: confirming is the payment.
+    private static async Task RequireReadyToConfirmAsync(IDbConnection connection, IDbTransaction transaction, Guid holdId, string studentId)
+    {
+        var hold = await connection.QuerySingleOrDefaultAsync<(bool Running, int Fee, bool HasDetails)>("""
+            select h.status = 'HELD' and h.expires_at > clock_timestamp(), coalesce(r.fee_taka, 0),
+                   exists (select 1 from applicant_details a where a.seat_hold_id = h.id)
+              from seat_holds h left join class_rules r on r.admission_class_id = h.admission_class_id
+             where h.id = @holdId and h.student_birth_registration_number = @studentId
+            """, new { holdId, studentId }, transaction);
+        // A hold that is missing, not theirs or over gets its usual answer below.
+        if (!hold.Running) return;
+        if (hold.Fee > 0) throw AdmissionRuleException.PaymentRequired();
+        if (!hold.HasDetails) throw AdmissionRuleException.DetailsRequired();
     }
 
     // ---------------------------------------------------------------- endpoint 7

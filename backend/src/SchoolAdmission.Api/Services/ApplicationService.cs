@@ -38,10 +38,9 @@ public class ApplicationService(AdmissionDatabase database)
     public async Task<ApplicationResponse> SaveApplicantAsync(Guid holdId, string studentId, ApplicantRequest? request)
     {
         await using var connection = await database.OpenConnectionAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await RequireEditableAsync(connection, transaction, holdId, studentId);
         var row = await ReadOwnedAsync(connection, holdId, studentId);
-        if (row.Status == SeatHoldStatus.Expired) throw AdmissionRuleException.Expired();
-        if (row.Status == SeatHoldStatus.Cancelled) throw AdmissionRuleException.Cancelled();
-        if (row.Status == SeatHoldStatus.Confirmed) throw AdmissionRuleException.AlreadyConfirmed();
 
         var today = DateOnly.FromDateTime(row.ServerTime);
         var (clean, errors) = ApplicantRules.Check(request, studentId, row.ToResponse().Rules, today);
@@ -55,17 +54,46 @@ public class ApplicationService(AdmissionDatabase database)
                    date_of_birth = excluded.date_of_birth, guardian_name = excluded.guardian_name,
                    guardian_phone = excluded.guardian_phone, previous_school = excluded.previous_school,
                    updated_at = clock_timestamp()
-            """, new { holdId, clean.StudentNameBn, clean.StudentNameEn, birth = clean.DateOfBirth.ToDateTime(TimeOnly.MinValue), clean.GuardianName, clean.GuardianPhone, clean.PreviousSchool });
+            """, new { holdId, clean.StudentNameBn, clean.StudentNameEn, birth = clean.DateOfBirth.ToDateTime(TimeOnly.MinValue), clean.GuardianName, clean.GuardianPhone, clean.PreviousSchool }, transaction);
+        await transaction.CommitAsync();
 
         return (await ReadOwnedAsync(connection, holdId, studentId)).ToResponse();
     }
 
-    public async Task<List<ClassRulesResponse>> ListRulesAsync()
+    // Details and documents can change while the seat is held, and after paying until the
+    // office decides. The hold row is locked, so a decision cannot slip in between.
+    public static async Task RequireEditableAsync(Npgsql.NpgsqlConnection connection, Npgsql.NpgsqlTransaction transaction, Guid holdId, string studentId)
+    {
+        var hold = await connection.QuerySingleOrDefaultAsync<(string StudentId, string Status, bool Decided)>($"""
+            select h.student_birth_registration_number, {SeatHoldStatus.EffectiveStatusSql},
+                   exists (select 1 from application_reviews rv where rv.seat_hold_id = h.id)
+              from seat_holds h where h.id = @holdId
+               for update of h
+            """, new { holdId }, transaction);
+        if (hold.StudentId is null) throw AdmissionRuleException.HoldNotFound();
+        if (hold.StudentId != studentId) throw AdmissionRuleException.NotOwned();
+        if (hold.Decided) throw AdmissionRuleException.AlreadyReviewed();
+        if (hold.Status == SeatHoldStatus.Expired) throw AdmissionRuleException.Expired();
+        if (hold.Status == SeatHoldStatus.Cancelled) throw AdmissionRuleException.Cancelled();
+    }
+
+    // Every class with its fee, its age rule and whether it takes applications right now.
+    public async Task<List<PublicClassResponse>> ListRulesAsync()
     {
         await using var connection = await database.OpenConnectionAsync();
-        var rows = await connection.QueryAsync<RulesRow>(
-            "select admission_class_id as class_id, min_age, max_age, age_cutoff_date, fee_taka from class_rules");
-        return rows.Select(row => row.ToResponse()).ToList();
+        var rows = await connection.QueryAsync<RulesRow>($"""
+            select c.id as class_id, r.min_age, r.max_age, r.age_cutoff_date, coalesce(r.fee_taka, 0) as fee_taka,
+                   {AdmissionWindow.StateSql} as window_state
+              from admission_classes c
+              left join class_rules r on r.admission_class_id = c.id
+              left join admission_sessions s on s.id = c.session_id
+             order by c.created_at, c.id
+            """);
+        return rows.Select(row =>
+        {
+            var rules = row.ToResponse();
+            return new PublicClassResponse(rules.ClassId, rules.MinAge, rules.MaxAge, rules.AgeCutoffDate, rules.FeeTaka, row.WindowState);
+        }).ToList();
     }
 
     public async Task<ClassRulesResponse> SaveRulesAsync(CurrentUser staff, Guid classId, ClassRulesRequest? request)
@@ -112,6 +140,7 @@ public class ApplicationService(AdmissionDatabase database)
         public int? MaxAge { get; set; }
         public DateTime? AgeCutoffDate { get; set; }
         public int FeeTaka { get; set; }
+        public string WindowState { get; set; } = "";
 
         public ClassRulesResponse ToResponse() =>
             new(ClassId, MinAge, MaxAge, AgeCutoffDate is { } date ? DateOnly.FromDateTime(date) : null, FeeTaka);

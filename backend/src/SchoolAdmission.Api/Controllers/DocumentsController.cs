@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolAdmission.Api.Auth;
 using SchoolAdmission.Api.Domain;
 using SchoolAdmission.Api.Errors;
+using SchoolAdmission.Api.Security;
 using SchoolAdmission.Api.Services;
 
 namespace SchoolAdmission.Api.Controllers;
@@ -11,6 +13,7 @@ public class DocumentsController(DocumentService documents, StudentService stude
 {
     // The app limits every other body to 16 KB. Uploads get a little more than the largest file.
     [HttpPut("applications/{holdId}/documents/{kind}")]
+    [EnableRateLimiting(RateLimits.Apply)]
     [RequestSizeLimit(DocumentRules.MaxCertificateBytes + 64 * 1024)]
     public async Task<IActionResult> Upload(string holdId, string kind, IFormFile? file)
     {

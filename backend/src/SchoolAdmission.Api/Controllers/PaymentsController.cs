@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using SchoolAdmission.Api.Auth;
 using SchoolAdmission.Api.Contracts;
 using SchoolAdmission.Api.Domain;
 using SchoolAdmission.Api.Errors;
+using SchoolAdmission.Api.Security;
 using SchoolAdmission.Api.Services;
 
 namespace SchoolAdmission.Api.Controllers;
@@ -11,6 +13,7 @@ namespace SchoolAdmission.Api.Controllers;
 public class PaymentsController(PaymentService payments, StudentService students) : ControllerBase
 {
     [HttpPost("applications/{holdId}/payments")]
+    [EnableRateLimiting(RateLimits.Apply)]
     public async Task<PaymentStartResponse> Start(string holdId)
     {
         var studentId = StudentIdHeader.Read(Request);

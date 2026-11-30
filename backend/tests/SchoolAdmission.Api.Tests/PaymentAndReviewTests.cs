@@ -39,7 +39,9 @@ public class PaymentAndReviewTests
         var classId = await ApiCalls.CreateClassAsync(client, seats);
         Assert.Equal(HttpStatusCode.OK, (await staff.PutAsJsonAsync($"/office/classes/{classId}/rules", new { feeTaka = 1500 })).StatusCode);
         var student = ApiCalls.NewStudentId();
-        return (api, client, classId, await ApiCalls.ApplyAndGetHoldIdAsync(client, classId, student), student);
+        var holdId = await ApiCalls.ApplyAndGetHoldIdAsync(client, classId, student);
+        await ApiCalls.SaveDetailsAsync(client, holdId, student);
+        return (api, client, classId, holdId, student);
     }
 
     private static async Task<long> CountAsync(AdmissionApiFactory api, string sql, string holdId)

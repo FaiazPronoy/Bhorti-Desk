@@ -32,29 +32,29 @@ public class StudentService(AdmissionDatabase database, ILogger<StudentService> 
 
         if (brn.Length != 17 || !brn.All(char.IsAsciiDigit))
         {
-            errors["birthRegistrationNumber"] = "The birth registration number must be exactly 17 digits.";
+            errors["birthRegistrationNumber"] = "students.error.brn";
         }
         if (name.Length < 2 || name.Length > 100 || name.Any(char.IsControl))
         {
-            errors["fullName"] = "Write the student's full name, 2 to 100 characters.";
+            errors["fullName"] = "students.error.name";
         }
         if (request.DateOfBirth is not { } dob)
         {
-            errors["dateOfBirth"] = "Enter the date of birth.";
+            errors["dateOfBirth"] = "students.error.birthDate";
         }
         else if (dob > today.AddYears(-3) || dob < today.AddYears(-20))
         {
-            errors["dateOfBirth"] = "A school student is between 3 and 20 years old.";
+            errors["dateOfBirth"] = "students.error.age";
         }
         // A Bangladeshi birth registration number starts with the year of birth. A number
         // that does not match the date of birth is a typo or a borrowed number.
         else if (!errors.ContainsKey("birthRegistrationNumber") && brn[..4] != dob.Year.ToString())
         {
-            errors["birthRegistrationNumber"] = "The first four digits must be the year of birth.";
+            errors["birthRegistrationNumber"] = "students.error.birthYear";
         }
         if (!Genders.Contains(gender))
         {
-            errors["gender"] = "Choose the student's gender.";
+            errors["gender"] = "students.error.gender";
         }
 
         if (errors.Count > 0)
@@ -72,7 +72,7 @@ public class StudentService(AdmissionDatabase database, ILogger<StudentService> 
         }
         if (owner == guardianId)
         {
-            throw new FieldValidationException(new() { ["birthRegistrationNumber"] = "This student is already on your account." });
+            throw new FieldValidationException(new() { ["birthRegistrationNumber"] = "students.error.already" });
         }
 
         try
@@ -89,6 +89,20 @@ public class StudentService(AdmissionDatabase database, ILogger<StudentService> 
             // Another family added the same number a moment ago.
             throw AdmissionRuleException.StudentTaken();
         }
+    }
+
+    // A student who never applied can be taken off the account, for a number typed wrong.
+    // One with an application stays: the school needs the history.
+    public async Task RemoveAsync(Guid guardianId, Guid id)
+    {
+        await using var connection = await database.OpenConnectionAsync();
+        var removed = await connection.ExecuteAsync("""
+            delete from students s
+             where s.id = @id and s.guardian_id = @guardianId
+               and not exists (select 1 from seat_holds h where h.student_birth_registration_number = s.birth_registration_number)
+               and not exists (select 1 from waitlist_entries w where w.student_birth_registration_number = s.birth_registration_number and w.status = 'WAITING')
+            """, new { id, guardianId });
+        if (removed == 0) throw AdmissionRuleException.StudentInUse();
     }
 
     // True when this birth registration number is a student on this guardian's account.

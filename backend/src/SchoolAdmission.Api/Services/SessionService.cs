@@ -91,7 +91,7 @@ public class SessionService(AdmissionDatabase database)
 
     public async Task<SessionResponse> AttachClassAsync(CurrentUser staff, Guid id, Guid? classId)
     {
-        if (classId is null) throw new FieldValidationException(new() { ["classId"] = "Choose a class." });
+        if (classId is null) throw new FieldValidationException(new() { ["classId"] = "office.session.class" });
         await using (var connection = await database.OpenConnectionAsync())
         await using (var transaction = await connection.BeginTransactionAsync())
         {
@@ -109,6 +109,21 @@ public class SessionService(AdmissionDatabase database)
         return await GetAsync(id);
     }
 
+    // Takes a class out of the session. It is then open until the office closes it.
+    public async Task<SessionResponse> DetachClassAsync(CurrentUser staff, Guid id, Guid classId)
+    {
+        await using (var connection = await database.OpenConnectionAsync())
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            var changed = await connection.ExecuteAsync(
+                "update admission_classes set session_id = null where id = @classId and session_id = @id", new { id, classId }, transaction);
+            if (changed == 0) throw AdmissionRuleException.ClassNotFound();
+            await AuditLog.WriteAsync(connection, transaction, staff, "SESSION_CLASS_REMOVED", "CLASS", classId.ToString(), id.ToString());
+            await transaction.CommitAsync();
+        }
+        return await GetAsync(id);
+    }
+
     private async Task<SessionResponse> GetAsync(Guid id)
     {
         await using var connection = await database.OpenConnectionAsync();
@@ -120,11 +135,11 @@ public class SessionService(AdmissionDatabase database)
     {
         var errors = new Dictionary<string, string>();
         var name = (request?.Name ?? "").Trim();
-        if (name.Length is 0 or > 100 || name.Any(char.IsControl)) errors["name"] = "Write a session name, up to 100 characters.";
-        if (request?.AcademicYear is not (>= 2000 and <= 2100)) errors["academicYear"] = "Enter the academic year, like 2027.";
-        if (request?.OpensAt is null) errors["opensAt"] = "Choose when applications open.";
-        if (request?.ClosesAt is null) errors["closesAt"] = "Choose when applications close.";
-        else if (request.OpensAt is not null && request.ClosesAt <= request.OpensAt) errors["closesAt"] = "The closing time must be after the opening time.";
+        if (name.Length is 0 or > 100 || name.Any(char.IsControl)) errors["name"] = "office.session.name";
+        if (request?.AcademicYear is not (>= 2000 and <= 2100)) errors["academicYear"] = "office.session.year";
+        if (request?.OpensAt is null) errors["opensAt"] = "office.session.opens";
+        if (request?.ClosesAt is null) errors["closesAt"] = "office.session.closes";
+        else if (request.OpensAt is not null && request.ClosesAt <= request.OpensAt) errors["closesAt"] = "office.session.order";
         if (errors.Count > 0) throw new FieldValidationException(errors);
         return new SessionForm(request!.AcademicYear!.Value, name, request.OpensAt!.Value.UtcDateTime, request.ClosesAt!.Value.UtcDateTime);
     }

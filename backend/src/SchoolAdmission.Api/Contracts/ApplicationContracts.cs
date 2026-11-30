@@ -6,6 +6,10 @@ public record ClassRulesRequest(int? MinAge, int? MaxAge, DateOnly? AgeCutoffDat
 
 public record ClassRulesResponse(Guid ClassId, int? MinAge, int? MaxAge, DateOnly? AgeCutoffDate, int FeeTaka);
 
+// What a guardian may know about a class before applying. Window is OPEN, UPCOMING, ENDED
+// or CLOSED (closed by the office).
+public record PublicClassResponse(Guid ClassId, int? MinAge, int? MaxAge, DateOnly? AgeCutoffDate, int FeeTaka, string Window);
+
 public record ApplicantRequest(
     string? StudentNameBn,
     string? StudentNameEn,

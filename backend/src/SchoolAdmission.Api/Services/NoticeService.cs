@@ -54,7 +54,15 @@ public class NoticeService(AdmissionDatabase database, ISmsSender sms, ILogger<N
             var phone = await connection.ExecuteScalarAsync<string?>("""
                 select a.guardian_phone from notices n join applicant_details a on a.seat_hold_id = n.seat_hold_id where n.id = @id
                 """, new { id });
-            if (phone is not null) await sms.SendAsync(phone, $"Bhorti Desk: {className}: {kind}");
+            try
+            {
+                if (phone is not null) await sms.SendAsync(phone, Notices.SmsText(kind, className));
+            }
+            catch (Exception error)
+            {
+                // One message that fails must not hold back every other family's message.
+                logger.LogWarning(error, "The SMS for notice {NoticeId} failed", id);
+            }
             await connection.ExecuteAsync("update notices set sms_logged_at = clock_timestamp() where id = @id", new { id });
         }
         if (pending.Count > 0) logger.LogInformation("Passed {Count} notices to the SMS provider", pending.Count);

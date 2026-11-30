@@ -37,6 +37,8 @@ public class PaymentService(AdmissionDatabase database, SandboxGateway gateway, 
         if (hold.Status == SeatHoldStatus.Confirmed) throw AdmissionRuleException.AlreadyPaid();
         if (hold.Status == SeatHoldStatus.Expired) throw AdmissionRuleException.Expired();
         if (hold.Status == SeatHoldStatus.Cancelled) throw AdmissionRuleException.Cancelled();
+        // The age rule is checked when the details are saved, so no details means no payment.
+        if (!hold.HasDetails) throw AdmissionRuleException.DetailsRequired();
 
         var id = Guid.CreateVersion7();
         try
@@ -139,7 +141,8 @@ public class PaymentService(AdmissionDatabase database, SandboxGateway gateway, 
     {
         var hold = await connection.QuerySingleOrDefaultAsync<HoldForPayment>($"""
             select h.student_birth_registration_number as student_id, {SeatHoldStatus.EffectiveStatusSql} as status,
-                   coalesce(r.fee_taka, 0) as fee_taka
+                   coalesce(r.fee_taka, 0) as fee_taka,
+                   exists (select 1 from applicant_details a where a.seat_hold_id = h.id) as has_details
               from seat_holds h left join class_rules r on r.admission_class_id = h.admission_class_id
              where h.id = @holdId
             """, new { holdId }) ?? throw AdmissionRuleException.HoldNotFound();
@@ -152,6 +155,7 @@ public class PaymentService(AdmissionDatabase database, SandboxGateway gateway, 
         public string StudentId { get; set; } = "";
         public string Status { get; set; } = "";
         public int FeeTaka { get; set; }
+        public bool HasDetails { get; set; }
     }
 
     private class SandboxRow

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using SchoolAdmission.Api.Auth;
+using SchoolAdmission.Api.Configuration;
 using SchoolAdmission.Api.Domain;
 using SchoolAdmission.Api.Errors;
 using SchoolAdmission.Api.Services;
@@ -7,7 +8,7 @@ using SchoolAdmission.Api.Services;
 namespace SchoolAdmission.Api.Controllers;
 
 [ApiController]
-public class SlipController(SlipService slips, StudentService students) : ControllerBase
+public class SlipController(SlipService slips, StudentService students, AdmissionSettings settings) : ControllerBase
 {
     // The QR points at the web app's verify page. PUBLIC_APP_URL sets it for a deployment;
     // otherwise the address the request came from is used.
@@ -17,8 +18,7 @@ public class SlipController(SlipService slips, StudentService students) : Contro
         var studentId = StudentIdHeader.Read(Request);
         await StudentAccess.RequireOwnAsync(HttpContext, students, studentId);
         if (!Guid.TryParse(holdId, out var id)) throw AdmissionRuleException.HoldNotFound();
-        var appUrl = HttpContext.RequestServices.GetRequiredService<IConfiguration>()["PUBLIC_APP_URL"];
-        var origin = string.IsNullOrWhiteSpace(appUrl) ? Request.Headers.Origin.ToString() : appUrl;
+        var origin = settings.PublicAppUrl ?? Request.Headers.Origin.ToString();
         if (string.IsNullOrWhiteSpace(origin)) origin = $"{Request.Scheme}://{Request.Host}";
         return await slips.GetAsync(id, studentId, origin);
     }

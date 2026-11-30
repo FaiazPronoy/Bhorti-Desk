@@ -30,6 +30,11 @@ public static class ApiErrorCode
     public const string LoginFailed = "LOGIN_FAILED";
     public const string StudentNotYours = "STUDENT_NOT_YOURS";
     public const string StudentTaken = "STUDENT_TAKEN";
+    public const string StudentInUse = "STUDENT_IN_USE";
+    public const string StaffExists = "STAFF_EXISTS";
+    public const string StaffNotFound = "STAFF_NOT_FOUND";
+    public const string PasswordWrong = "PASSWORD_WRONG";
+    public const string DemoLocked = "DEMO_LOCKED";
     public const string RateLimited = "RATE_LIMITED";
     public const string TooManyHolds = "TOO_MANY_HOLDS";
     public const string Cooldown = "APPLY_COOLDOWN";
@@ -47,4 +52,7 @@ public static class ApiErrorCode
     public const string SeatsStillFree = "SEATS_STILL_FREE";
     public const string AlreadyWaiting = "ALREADY_WAITING";
     public const string SlipInvalid = "SLIP_INVALID";
+    public const string DetailsRequired = "DETAILS_REQUIRED";
+    public const string PaymentRequired = "PAYMENT_REQUIRED";
+    public const string ApplicationIncomplete = "APPLICATION_INCOMPLETE";
 }

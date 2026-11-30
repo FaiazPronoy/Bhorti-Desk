@@ -25,13 +25,16 @@ public class ReviewService(AdmissionDatabase database, Notices notices, ILogger<
         left join application_reviews rv on rv.seat_hold_id = h.id
         """;
 
-    // Paid applications, the ones waiting for a decision first.
+    // Paid applications. The ones waiting for a decision come first, longest wait on top,
+    // so nobody is pushed out of sight by newer ones. Then the latest decisions.
     public async Task<List<OfficeApplicationResponse>> ListAsync()
     {
         await using var connection = await database.OpenConnectionAsync();
         var rows = await connection.QueryAsync<OfficeRow>(OfficeSelectSql + """
              where h.status = 'CONFIRMED' or rv.decision is not null
-             order by (rv.decision is null) desc, h.confirmed_at desc nulls last
+             order by (rv.decision is null) desc,
+                      case when rv.decision is null then h.confirmed_at end,
+                      rv.decided_at desc
              limit 200
             """);
         return rows.Select(row => row.ToResponse()).ToList();
@@ -43,6 +46,11 @@ public class ReviewService(AdmissionDatabase database, Notices notices, ILogger<
         await using (var transaction = await connection.BeginTransactionAsync(IsolationLevel.ReadCommitted))
         {
             await RequireUndecidedConfirmedAsync(connection, transaction, holdId);
+            var complete = await connection.ExecuteScalarAsync<bool>("""
+                select exists (select 1 from applicant_details where seat_hold_id = @holdId)
+                   and (select count(*) from application_documents where seat_hold_id = @holdId) = 2
+                """, new { holdId }, transaction);
+            if (!complete) throw AdmissionRuleException.ApplicationIncomplete();
             await connection.ExecuteAsync("""
                 insert into application_reviews (seat_hold_id, decision, reviewer_id) values (@holdId, 'VERIFIED', @reviewer)
                 """, new { holdId, reviewer = staff.Id }, transaction);

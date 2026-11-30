@@ -23,14 +23,8 @@ public class DocumentService(AdmissionDatabase database, ILogger<DocumentService
             ?? throw new FieldValidationException(new() { ["file"] = kind == DocumentRules.Photo ? "document.error.photoType" : "document.error.certificateType" });
 
         await using var connection = await database.OpenConnectionAsync();
-        var hold = await connection.QuerySingleOrDefaultAsync<(string StudentId, string Status)>($"""
-            select h.student_birth_registration_number, {SeatHoldStatus.EffectiveStatusSql}
-              from seat_holds h where h.id = @holdId
-            """, new { holdId });
-        if (hold.StudentId is null) throw AdmissionRuleException.HoldNotFound();
-        if (hold.StudentId != studentId) throw AdmissionRuleException.NotOwned();
-        if (hold.Status == SeatHoldStatus.Expired) throw AdmissionRuleException.Expired();
-        if (hold.Status == SeatHoldStatus.Cancelled) throw AdmissionRuleException.Cancelled();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await ApplicationService.RequireEditableAsync(connection, transaction, holdId, studentId);
 
         await connection.ExecuteAsync("""
             insert into application_documents (id, seat_hold_id, kind, content_type, size_bytes, sha256, data)
@@ -38,7 +32,8 @@ public class DocumentService(AdmissionDatabase database, ILogger<DocumentService
             on conflict (seat_hold_id, kind) do update
                set id = excluded.id, content_type = excluded.content_type, size_bytes = excluded.size_bytes,
                    sha256 = excluded.sha256, data = excluded.data, created_at = clock_timestamp()
-            """, new { id = Guid.CreateVersion7(), holdId, kind, contentType, size = data.Length, sha = Convert.ToHexStringLower(SHA256.HashData(data)), data });
+            """, new { id = Guid.CreateVersion7(), holdId, kind, contentType, size = data.Length, sha = Convert.ToHexStringLower(SHA256.HashData(data)), data }, transaction);
+        await transaction.CommitAsync();
         logger.LogInformation("Document {Kind} saved for hold {HoldId}, {Size} bytes", kind, holdId, data.Length);
     }
 

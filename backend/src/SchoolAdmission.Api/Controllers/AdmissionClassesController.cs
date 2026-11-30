@@ -21,8 +21,8 @@ public class AdmissionClassesController(AdmissionClassService classService, Seat
     [HttpPost]
     public async Task<ActionResult<AdmissionClassResponse>> Create([FromBody] CreateAdmissionClassRequest? request)
     {
-        // With sign-in on, only the school office opens classes.
-        if (settings.SignInRequired) Access.Staff(HttpContext);
+        // With sign-in on, only a school office admin opens classes.
+        if (settings.SignInRequired) Access.Admin(HttpContext);
         // A body of just "null" (or nothing) reaches here as null. Treat it as an empty form.
         request ??= new CreateAdmissionClassRequest(null, null);
         var fieldErrors = new Dictionary<string, string>();

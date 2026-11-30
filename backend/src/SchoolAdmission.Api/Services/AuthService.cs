@@ -25,21 +25,27 @@ public class AuthService(AdmissionDatabase database, AdmissionSettings settings,
     public async Task<string?> RequestOtpAsync(string? rawPhone)
     {
         var phone = PhoneNumber.Normalize(rawPhone) ?? throw AdmissionRuleException.PhoneInvalid();
-        await using var connection = await database.OpenConnectionAsync();
-
-        var recent = await connection.QuerySingleAsync<OtpCountRow>("""
-            select count(*) filter (where created_at > clock_timestamp() - interval '1 hour') as last_hour,
-                   count(*) filter (where created_at > clock_timestamp() - make_interval(secs => @cooldown)) as last_minute
-              from otp_codes where phone = @phone
-            """, new { phone, cooldown = OtpCooldownSeconds });
-        if (recent.LastMinute > 0) throw AdmissionRuleException.OtpTooSoon();
-        if (recent.LastHour >= OtpMaxPerHour) throw AdmissionRuleException.OtpTooMany();
-
         var code = Tokens.NewOtpCode();
-        await connection.ExecuteAsync("""
-            insert into otp_codes (id, phone, code_hash, expires_at)
-            values (@id, @phone, @hash, clock_timestamp() + make_interval(mins => @minutes))
-            """, new { id = Guid.CreateVersion7(), phone, hash = Tokens.Sha256Hex(phone + ":" + code), minutes = OtpLifetimeMinutes });
+        await using (var connection = await database.OpenConnectionAsync())
+        await using (var transaction = await connection.BeginTransactionAsync())
+        {
+            // Requests for one number run one at a time, so many sent in the same moment
+            // cannot all pass the two limits below.
+            await connection.ExecuteAsync("select pg_advisory_xact_lock(hashtextextended(@phone, 0))", new { phone }, transaction);
+            var recent = await connection.QuerySingleAsync<OtpCountRow>("""
+                select count(*) filter (where created_at > clock_timestamp() - interval '1 hour') as last_hour,
+                       count(*) filter (where created_at > clock_timestamp() - make_interval(secs => @cooldown)) as last_minute
+                  from otp_codes where phone = @phone
+                """, new { phone, cooldown = OtpCooldownSeconds }, transaction);
+            if (recent.LastMinute > 0) throw AdmissionRuleException.OtpTooSoon();
+            if (recent.LastHour >= OtpMaxPerHour) throw AdmissionRuleException.OtpTooMany();
+
+            await connection.ExecuteAsync("""
+                insert into otp_codes (id, phone, code_hash, expires_at)
+                values (@id, @phone, @hash, clock_timestamp() + make_interval(mins => @minutes))
+                """, new { id = Guid.CreateVersion7(), phone, hash = Tokens.Sha256Hex(phone + ":" + code), minutes = OtpLifetimeMinutes }, transaction);
+            await transaction.CommitAsync();
+        }
 
         await sms.SendAsync(phone, $"Bhorti Desk code: {code}. It works for {OtpLifetimeMinutes} minutes. Do not share it.");
         if (settings.LogOtpCodes)
@@ -55,25 +61,32 @@ public class AuthService(AdmissionDatabase database, AdmissionSettings settings,
         if (string.IsNullOrWhiteSpace(code) || code.Trim().Length != 6) throw AdmissionRuleException.OtpWrong();
 
         await using var connection = await database.OpenConnectionAsync();
+        // The try is counted before the code is compared, in one statement, so guesses sent
+        // in the same moment cannot share one try. Only the newest code counts.
         var latest = await connection.QuerySingleOrDefaultAsync<OtpRow>("""
-            select id, code_hash, attempts from otp_codes
-             where phone = @phone and consumed_at is null and expires_at > clock_timestamp()
-             order by created_at desc limit 1
-            """, new { phone });
-        if (latest is null || latest.Attempts >= OtpMaxAttempts) throw AdmissionRuleException.OtpWrong();
+            update otp_codes set attempts = attempts + 1
+             where id = (select id from otp_codes
+                          where phone = @phone and consumed_at is null and expires_at > clock_timestamp()
+                          order by created_at desc limit 1)
+               and attempts < @max and consumed_at is null
+            returning id, code_hash
+            """, new { phone, max = OtpMaxAttempts });
+        if (latest is null) throw AdmissionRuleException.OtpWrong();
 
         var expected = Convert.FromHexString(latest.CodeHash);
         var actual = Convert.FromHexString(Tokens.Sha256Hex(phone + ":" + code.Trim()));
         if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expected, actual))
         {
-            await connection.ExecuteAsync("update otp_codes set attempts = attempts + 1 where id = @id", new { id = latest.Id });
             throw AdmissionRuleException.OtpWrong();
         }
 
-        // Use the code exactly once, even if two tabs send it at the same moment.
+        // Use the code exactly once, even if two tabs send it at the same moment. Older
+        // codes of this number stop working with it.
         var consumed = await connection.ExecuteAsync(
             "update otp_codes set consumed_at = clock_timestamp() where id = @id and consumed_at is null", new { id = latest.Id });
         if (consumed == 0) throw AdmissionRuleException.OtpWrong();
+        await connection.ExecuteAsync(
+            "update otp_codes set consumed_at = clock_timestamp() where phone = @phone and consumed_at is null and expires_at > clock_timestamp()", new { phone });
 
         var guardianId = await connection.QuerySingleAsync<Guid>("""
             insert into guardians (id, phone) values (@id, @phone)
@@ -160,7 +173,7 @@ public class AuthService(AdmissionDatabase database, AdmissionSettings settings,
     }
 
     private class OtpCountRow { public long LastHour { get; set; } public long LastMinute { get; set; } }
-    private class OtpRow { public Guid Id { get; set; } public string CodeHash { get; set; } = ""; public int Attempts { get; set; } }
+    private class OtpRow { public Guid Id { get; set; } public string CodeHash { get; set; } = ""; }
     private class StaffRow { public Guid Id { get; set; } public string PasswordHash { get; set; } = ""; public bool Disabled { get; set; } }
     private class SessionRow { public string UserKind { get; set; } = ""; public Guid UserId { get; set; } public string? Role { get; set; } public bool Disabled { get; set; } }
 }

@@ -18,13 +18,18 @@ public static class Access
         return user.IsGuardian ? user : throw AdmissionRuleException.NotAllowed();
     }
 
-    public static CurrentUser Staff(HttpContext context, string? role = null)
+    // Any school office account: reviews applications and reads reports.
+    public static CurrentUser Staff(HttpContext context)
     {
         var user = Find(context) ?? throw AdmissionRuleException.SignInRequired();
-        if (!user.IsStaff) throw AdmissionRuleException.NotAllowed();
-        // ADMIN can do everything an OFFICER can.
-        if (role is not null && user.Role != role && user.Role != StaffRole.Admin) throw AdmissionRuleException.NotAllowed();
-        return user;
+        return user.IsStaff ? user : throw AdmissionRuleException.NotAllowed();
+    }
+
+    // Classes, sessions, fees, staff accounts and the audit log are for admins only.
+    public static CurrentUser Admin(HttpContext context)
+    {
+        var user = Staff(context);
+        return user.Role == StaffRole.Admin ? user : throw AdmissionRuleException.NotAllowed();
     }
 }
 

@@ -20,15 +20,15 @@ public class OfficeController(OfficeService office) : ControllerBase
 
     [HttpPut("classes/{classId}")]
     public Task<OfficeClassResponse> Edit(string classId, [FromBody] ClassEditRequest? request) =>
-        office.EditAsync(Access.Staff(HttpContext), ParseClassId(classId), request);
+        office.EditAsync(Access.Admin(HttpContext), ParseClassId(classId), request);
 
     [HttpPost("classes/{classId}/close")]
     public Task<OfficeClassResponse> Close(string classId) =>
-        office.SetClosedAsync(Access.Staff(HttpContext), ParseClassId(classId), true);
+        office.SetClosedAsync(Access.Admin(HttpContext), ParseClassId(classId), true);
 
     [HttpPost("classes/{classId}/reopen")]
     public Task<OfficeClassResponse> Reopen(string classId) =>
-        office.SetClosedAsync(Access.Staff(HttpContext), ParseClassId(classId), false);
+        office.SetClosedAsync(Access.Admin(HttpContext), ParseClassId(classId), false);
 
     [HttpGet("reports")]
     public Task<ReportResponse> Report()
@@ -47,14 +47,14 @@ public class OfficeController(OfficeService office) : ControllerBase
     [HttpGet("audit")]
     public Task<List<AuditEntry>> Audit([FromQuery] string? action, [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to)
     {
-        Access.Staff(HttpContext);
+        Access.Admin(HttpContext);
         return office.AuditAsync(action, from, to);
     }
 
     [HttpGet("audit.csv")]
     public async Task<IActionResult> AuditCsv([FromQuery] string? action, [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to)
     {
-        Access.Staff(HttpContext);
+        Access.Admin(HttpContext);
         return Csv(OfficeService.AuditCsv(await office.AuditAsync(action, from, to)), "audit-log.csv");
     }
 

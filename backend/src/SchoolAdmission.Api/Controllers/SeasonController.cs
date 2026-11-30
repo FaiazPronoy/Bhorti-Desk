@@ -30,26 +30,31 @@ public class OfficeSessionsController(SessionService sessions) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<SessionResponse>> Create([FromBody] SessionRequest? request)
     {
-        var staff = Access.Staff(HttpContext);
+        var staff = Access.Admin(HttpContext);
         var created = await sessions.CreateAsync(staff, request);
         return Created($"/office/sessions/{created.Id}", created);
     }
 
     [HttpPut("{sessionId}")]
     public Task<SessionResponse> Update(string sessionId, [FromBody] SessionRequest? request) =>
-        sessions.UpdateAsync(Access.Staff(HttpContext), ParseId(sessionId), request);
+        sessions.UpdateAsync(Access.Admin(HttpContext), ParseId(sessionId), request);
 
     [HttpPost("{sessionId}/publish")]
     public Task<SessionResponse> Publish(string sessionId) =>
-        sessions.SetStatusAsync(Access.Staff(HttpContext), ParseId(sessionId), "PUBLISHED");
+        sessions.SetStatusAsync(Access.Admin(HttpContext), ParseId(sessionId), "PUBLISHED");
 
     [HttpPost("{sessionId}/close")]
     public Task<SessionResponse> Close(string sessionId) =>
-        sessions.SetStatusAsync(Access.Staff(HttpContext), ParseId(sessionId), "CLOSED");
+        sessions.SetStatusAsync(Access.Admin(HttpContext), ParseId(sessionId), "CLOSED");
 
     [HttpPost("{sessionId}/classes")]
     public Task<SessionResponse> AttachClass(string sessionId, [FromBody] AttachClassRequest? request) =>
-        sessions.AttachClassAsync(Access.Staff(HttpContext), ParseId(sessionId), request?.ClassId);
+        sessions.AttachClassAsync(Access.Admin(HttpContext), ParseId(sessionId), request?.ClassId);
+
+    [HttpDelete("{sessionId}/classes/{classId}")]
+    public Task<SessionResponse> DetachClass(string sessionId, string classId) =>
+        sessions.DetachClassAsync(Access.Admin(HttpContext), ParseId(sessionId),
+            Guid.TryParse(classId, out var id) ? id : throw AdmissionRuleException.ClassNotFound());
 
     private static Guid ParseId(string id) =>
         Guid.TryParse(id, out var parsed) ? parsed : throw AdmissionRuleException.SessionNotFound();

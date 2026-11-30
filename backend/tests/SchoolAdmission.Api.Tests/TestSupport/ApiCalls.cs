@@ -53,6 +53,35 @@ public static class ApiCalls
         return client.SendAsync(request);
     }
 
+    // Saves good details for a student from NewStudentId, whose number starts with 2015.
+    public static async Task SaveDetailsAsync(HttpClient client, string holdId, string studentId)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/applications/{holdId}/applicant")
+        {
+            Content = JsonContent.Create(new
+            {
+                studentNameBn = "আয়েশা রহমান",
+                studentNameEn = "Ayesha Rahman",
+                dateOfBirth = "2015-03-14",
+                guardianName = "Karim Rahman",
+                guardianPhone = "01712345678",
+            }),
+        };
+        request.Headers.Add("X-Student-Id", studentId);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(request)).StatusCode);
+    }
+
+    public static async Task UploadDocumentsAsync(HttpClient client, string holdId, string studentId)
+    {
+        foreach (var kind in new[] { "photo", "certificate" })
+        {
+            var content = new MultipartFormDataContent { { new ByteArrayContent([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1]), "file", "any.png" } };
+            var request = new HttpRequestMessage(HttpMethod.Put, $"/applications/{holdId}/documents/{kind}") { Content = content };
+            request.Headers.Add("X-Student-Id", studentId);
+            Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(request)).StatusCode);
+        }
+    }
+
     public static async Task<JsonElement> GetJsonAsync(HttpClient client, string path)
     {
         var response = await client.GetAsync(path);
