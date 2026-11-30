@@ -17,3 +17,4 @@ afterEach(() => {
 
 // jsdom has no layout, so scrolling is a no-op.
 Element.prototype.scrollIntoView = () => {};
+window.scrollTo = () => {};

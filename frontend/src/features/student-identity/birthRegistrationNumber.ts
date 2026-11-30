@@ -19,6 +19,11 @@ export function toLatinDigits(input: string): string {
   return input.replace(/[০-৯]/g, (digit) => String(banglaDigits.indexOf(digit)));
 }
 
+// For number boxes such as a fee or a seat count: Bangla digits become Latin, the rest goes.
+export function digitsOnly(input: string): string {
+  return toLatinDigits(input).replace(/[^0-9]/g, "");
+}
+
 export function checkBirthRegistrationNumber(input: string): NumberCheck {
   const digits = cleanDigits(input);
   if (digits.length === 0) return { kind: "empty" };

@@ -6,7 +6,7 @@ import type { ApplicationDetails, DocumentKind } from "../../api/apiTypes";
 import { InlineAlert } from "../../components/InlineAlert";
 import { Spinner } from "../../components/Spinner";
 import { useLanguage } from "../../i18n/LanguageProvider";
-import { en, type MessageKey } from "../../i18n/en";
+import { fieldMessage } from "../../i18n/fieldMessage";
 import { applicationKey } from "./ApplicantForm";
 
 const limits: Record<DocumentKind, number> = { PHOTO: 300 * 1024, CERTIFICATE: 1024 * 1024 };
@@ -55,12 +55,13 @@ function DocumentSlot({ kind, application, studentId }: { kind: DocumentKind; ap
     },
     onError: (caught) => {
       const field = isApiError(caught) ? caught.fieldErrors.file : undefined;
-      setError(field && field in en ? t(field as MessageKey) : t(errorMessageKey(caught)));
+      setError(fieldMessage(t, field) ?? t(errorMessageKey(caught)));
     },
   });
 
   function onPick(file: File | undefined) {
     if (!file) return;
+    setError(null);
     // Checked here only to save a wasted upload on a slow connection. The server checks again.
     if (file.size > limits[kind]) {
       setError(t(kind === "PHOTO" ? "document.error.photoTooBig" : "document.error.certificateTooBig"));
@@ -77,10 +78,6 @@ function DocumentSlot({ kind, application, studentId }: { kind: DocumentKind; ap
         {saved && saved.contentType === "application/pdf" && <span>{t("document.pdfSaved")}</span>}
         {!saved && <span className="document-slot__empty">{t("document.none")}</span>}
       </div>
-      <label htmlFor={inputId} className="button button--secondary document-slot__pick">
-        {upload.isPending && <Spinner />}
-        <span>{kind === "PHOTO" ? t(saved ? "document.replacePhoto" : "document.addPhoto") : t(saved ? "document.replaceCertificate" : "document.addCertificate")}</span>
-      </label>
       <input
         id={inputId}
         className="sr-only"
@@ -92,6 +89,10 @@ function DocumentSlot({ kind, application, studentId }: { kind: DocumentKind; ap
           event.target.value = "";
         }}
       />
+      <label htmlFor={inputId} className="button button--secondary document-slot__pick">
+        {upload.isPending && <Spinner />}
+        <span>{kind === "PHOTO" ? t(saved ? "document.replacePhoto" : "document.addPhoto") : t(saved ? "document.replaceCertificate" : "document.addCertificate")}</span>
+      </label>
       <p className="field__hint">{t(kind === "PHOTO" ? "document.photoHint" : "document.certificateHint", { size: number(kind === "PHOTO" ? 300 : 1) })}</p>
       {error && <InlineAlert>{error}</InlineAlert>}
     </div>

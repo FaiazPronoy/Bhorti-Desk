@@ -28,9 +28,10 @@ export function LoginPage() {
   const cleanPhone = toLatinDigits(phone).replace(/[^0-9+]/g, "");
   const from = (location.state as { from?: string } | null)?.from;
 
-  async function sendCode(event: FormEvent) {
-    event.preventDefault();
+  async function sendCode(event?: FormEvent) {
+    event?.preventDefault();
     setError(null);
+    setCode("");
     setPending(true);
     try {
       const answer = await admissionApi.requestOtp(cleanPhone);
@@ -100,7 +101,10 @@ export function LoginPage() {
           <Button type="submit" pending={pending}>
             {t("account.verify")}
           </Button>
-          <Button variant="quiet" onClick={() => { setStep("phone"); setCode(""); setError(null); }}>
+          <Button variant="quiet" disabled={pending} onClick={() => void sendCode()}>
+            {t("account.sendAgain")}
+          </Button>
+          <Button variant="quiet" disabled={pending} onClick={() => { setStep("phone"); setCode(""); setError(null); }}>
             {t("account.changePhone")}
           </Button>
           {error && <InlineAlert>{t(error)}</InlineAlert>}

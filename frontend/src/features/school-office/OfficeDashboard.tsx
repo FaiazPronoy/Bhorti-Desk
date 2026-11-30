@@ -34,7 +34,7 @@ export function OfficeDashboard() {
           <section className="dashboard__wide">
             <div className="dashboard__head">
               <h3 className="section-title">{t("dashboard.fill")}</h3>
-              <a className="button button--quiet" href={admissionApi.csvUrl("/office/reports/classes.csv")}>
+              <a className="button button--quiet" href={admissionApi.classesCsvUrl()} download>
                 {t("dashboard.csv")}
               </a>
             </div>

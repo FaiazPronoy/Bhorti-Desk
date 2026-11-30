@@ -27,7 +27,7 @@
   body {
     margin: 0;
     background-color: var(--paper);
-    font-size: var(--text-17);
+    font-size: var(--text-16);
     line-height: 1.5;
   }
 
@@ -204,7 +204,7 @@
   gap: var(--space-2);
   min-height: 44px;
   font-weight: 700;
-  font-size: var(--text-20);
+  font-size: var(--text-19);
   color: var(--ink);
   text-decoration: none;
   margin-right: auto;
@@ -230,7 +230,7 @@
   padding-inline: var(--space-3);
   color: var(--ink-soft);
   font-weight: 600;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   text-decoration: none;
   border-bottom: 3px solid transparent;
   white-space: nowrap;
@@ -312,37 +312,66 @@
 
 /* ---------------------------------------------------------------- student strip */
 
+/* One slim line on a wide screen. On a phone: the label and the help on one line, the box
+   and its buttons on the next. */
 .student-bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  min-height: 52px;
-  padding-block: var(--space-1);
+  gap: 0 var(--space-3);
+  padding-block: 0 var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .student-bar {
+    display: flex;
+    flex-wrap: wrap;
+    min-height: 52px;
+    padding-block: var(--space-1);
+  }
 }
 
 .student-bar__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  display: contents;
+}
+
+@media (min-width: 768px) {
+  .student-bar__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
 }
 
 .student-bar__label {
   font-weight: 600;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .student-bar__field {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   flex-wrap: wrap;
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+/* The picker of a signed-in guardian sits on its own line above the two buttons. */
+.student-bar__select {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  max-width: 100%;
+}
+
+.student-bar__select + .student-bar__field {
+  grid-row: 3;
 }
 
 .student-bar__input {
   box-sizing: border-box;
-  flex: 1 1 13rem;
+  flex: 1 1 8rem;
   min-width: 0;
   max-width: 17rem;
   min-height: 44px;
@@ -350,7 +379,7 @@
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-control);
   background: var(--sheet);
-  font-size: var(--text-17);
+  font-size: var(--text-16);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.03em;
 }
@@ -368,7 +397,7 @@
   font-variant-numeric: tabular-nums;
   font-size: var(--text-13);
   color: var(--ink-soft);
-  min-width: 3.5rem;
+  white-space: nowrap;
 }
 
 .student-bar__count--done {
@@ -378,16 +407,9 @@
 
 .student-bar__message {
   flex-basis: 100%;
+  grid-column: 1 / -1;
   font-size: var(--text-13);
   color: var(--danger);
-}
-
-.student-bar__message--ok {
-  color: var(--confirmed);
-}
-
-.student-bar__message:empty {
-  display: none;
 }
 
 .student-bar__help {
@@ -398,8 +420,26 @@
 
 /* The longer explanation waits behind a small disclosure. */
 .student-bar__more {
+  grid-row: 1;
+  grid-column: 2;
   font-size: var(--text-13);
   color: var(--ink-soft);
+}
+
+.student-bar__more[open] {
+  grid-row: auto;
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+}
+
+@media (min-width: 768px) {
+  .student-bar__more {
+    margin-left: auto;
+  }
+
+  .student-bar__more[open] {
+    margin-left: 0;
+  }
 }
 
 .student-bar__more summary {
@@ -437,7 +477,7 @@
 
 .server-banner__inner p {
   flex: 1 1 18rem;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .running-hold {
@@ -455,7 +495,7 @@
 
 .running-hold__text {
   flex: 0 1 auto;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   color: var(--ink);
 }
 
@@ -470,7 +510,7 @@
 /* ---------------------------------------------------------------- page text */
 
 .page-title {
-  font-size: var(--text-32);
+  font-size: var(--text-33);
   font-weight: 700;
 }
 
@@ -482,7 +522,7 @@
 }
 
 .section-title {
-  font-size: var(--text-20);
+  font-size: var(--text-19);
   font-weight: 700;
   margin-bottom: var(--space-3);
 }
@@ -541,7 +581,7 @@
   padding: var(--space-3) var(--space-4);
   border: 1px solid currentColor;
   border-radius: var(--radius-control);
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .inline-alert--danger {
@@ -562,7 +602,7 @@
 
 .action-error {
   margin-top: var(--space-2);
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   color: var(--danger);
 }
 
@@ -579,7 +619,7 @@
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   font-weight: 700;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   text-decoration: none;
   cursor: pointer;
   transition: background-color var(--fade), border-color var(--fade);
@@ -674,7 +714,7 @@
 
 .field__label {
   font-weight: 700;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .field__hint {
@@ -697,7 +737,7 @@
 }
 
 .field__error {
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   color: var(--danger);
 }
 
@@ -744,7 +784,7 @@
 }
 
 .register-row__title {
-  font-size: var(--text-20);
+  font-size: var(--text-19);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -769,7 +809,7 @@
 
 .figure__value {
   margin: 0;
-  font-size: var(--text-17);
+  font-size: var(--text-16);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -785,7 +825,7 @@
 /* Free seats are good news, not an alert, so they stay in plain ink. */
 .figure--free .figure__value {
   color: var(--ink);
-  font-size: var(--text-24);
+  font-size: var(--text-23);
   font-weight: 700;
 }
 
@@ -794,7 +834,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 var(--space-2);
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .register-row__applied-label {
@@ -942,13 +982,13 @@
 }
 
 .token__class {
-  font-size: var(--text-24);
+  font-size: var(--text-23);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .token__student .mono {
-  font-size: var(--text-17);
+  font-size: var(--text-16);
   letter-spacing: 0.04em;
 }
 
@@ -983,7 +1023,7 @@
 
 .token__serial {
   display: block;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
@@ -1027,8 +1067,17 @@
   align-self: flex-start;
 }
 
+.token__fee {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.token-missing {
+  margin-top: var(--space-6);
+}
+
 .token__note {
-  font-size: var(--text-17);
+  font-size: var(--text-16);
   color: var(--ink-soft);
 }
 
@@ -1055,7 +1104,7 @@
 
 .countdown-block__label,
 .countdown-block__ends {
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   color: var(--ink-soft);
 }
 
@@ -1074,7 +1123,7 @@
 }
 
 .countdown--small {
-  font-size: var(--text-17);
+  font-size: var(--text-16);
 }
 
 .countdown-block__warning {
@@ -1152,7 +1201,7 @@
   border: 3px double currentColor;
   border-radius: var(--radius-control);
   font-weight: 700;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   letter-spacing: 0.02em;
   transition: color var(--fade), background-color var(--fade);
 }
@@ -1222,7 +1271,7 @@
 }
 
 .application-row__class {
-  font-size: var(--text-17);
+  font-size: var(--text-16);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -1261,7 +1310,7 @@
 }
 
 .dialog__question {
-  font-size: var(--text-17);
+  font-size: var(--text-16);
   font-weight: 700;
 }
 
@@ -1277,7 +1326,7 @@
 
 .how {
   margin: var(--space-2) 0 var(--space-6);
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   color: var(--ink-soft);
 }
 
@@ -1463,7 +1512,7 @@
 }
 
 .season__title {
-  font-size: var(--text-24);
+  font-size: var(--text-23);
 }
 
 .season__state {
@@ -1482,7 +1531,7 @@
 }
 
 .season__digits {
-  font-size: var(--text-32);
+  font-size: var(--text-33);
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -1497,8 +1546,59 @@
   margin-top: var(--space-12);
 }
 
+.office-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* Two forms side by side on a wide screen, one under the other on a phone. */
+.office-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+}
+
+@media (min-width: 1024px) {
+  .office-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.office-session__classes {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.office-session__classes li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--paper-rule);
+}
+
+.office-session__classes li:last-child {
+  border-bottom: 0;
+}
+
+.office-session__classes span {
+  overflow-wrap: anywhere;
+}
+
+.office-session .office-form {
+  flex-basis: 100%;
+}
+
 .office-sessions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
 }
 
@@ -1557,6 +1657,7 @@
 }
 
 .document-slot {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -1583,9 +1684,11 @@
   object-fit: cover;
 }
 
-.document-slot__pick:focus-within {
+/* The file box itself is off screen, so its label shows the focus. */
+.document-slot input:focus-visible + .document-slot__pick {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--pencil);
 }
 
 .sandbox__banner {
@@ -1628,7 +1731,7 @@
 }
 
 .sandbox__amount {
-  font-size: var(--text-24);
+  font-size: var(--text-23);
 }
 
 .sandbox__actions,
@@ -1697,7 +1800,7 @@
 }
 
 .review-row__doc {
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .review-row__doc--missing {
@@ -1767,7 +1870,7 @@
 
 .dashboard__note {
   margin-top: var(--space-2);
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   color: var(--ink-soft);
 }
 
@@ -1815,14 +1918,14 @@
   display: inline-flex;
   align-items: center;
   cursor: pointer;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .chart__table table,
 .fill-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1866,7 +1969,7 @@
 }
 
 .funnel__label {
-  font-size: var(--text-15);
+  font-size: var(--text-16);
 }
 
 .funnel__track {
@@ -1893,15 +1996,34 @@
 }
 
 .audit__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
 
-.audit__filters .field__input {
-  width: auto;
+.audit__filters .field:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 768px) {
+  .audit__filters {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .audit__filters .field__input {
+    width: auto;
+  }
+}
+
+.audit__detail {
+  overflow-wrap: anywhere;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 @media (max-width: 767px) {
@@ -1912,13 +2034,18 @@
   }
 }
 
-/* The slip is ruled paper, like the register. */
+/* The slip is ruled paper, like the register: a rule under each line of writing, never
+   through it. */
 .slip {
   padding: var(--space-6);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sheet);
   background-color: var(--sheet);
-  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--paper-rule) 31px 32px);
+}
+
+.slip__facts > div {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--paper-rule);
 }
 
 .slip__head {
@@ -1932,7 +2059,7 @@
 }
 
 .slip__title {
-  font-size: var(--text-24);
+  font-size: var(--text-23);
 }
 
 .slip__body {
@@ -2030,12 +2157,12 @@
   }
   .slip {
     border: 1px solid #000000;
-    background-image: none;
+    break-inside: avoid;
   }
 }
 
 .verify__result {
-  font-size: var(--text-20);
+  font-size: var(--text-19);
   font-weight: 700;
   margin-top: var(--space-4);
 }
@@ -2055,7 +2182,7 @@
 }
 
 .register-row__waiting {
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   font-weight: 600;
   color: var(--held);
 }
@@ -2091,7 +2218,7 @@
 }
 
 .register-row__fee {
-  font-size: var(--text-15);
+  font-size: var(--text-16);
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -2101,7 +2228,7 @@
 /* Student names in the picker are words, not digits, so they use the text font. */
 .student-bar__select,
 .field__select {
-  font-size: var(--text-17);
+  font-size: var(--text-16);
   letter-spacing: normal;
   background: var(--sheet);
   color: var(--ink);
@@ -2132,6 +2259,6 @@
 }
 
 .demo-code strong {
-  font-size: var(--text-24);
+  font-size: var(--text-23);
   letter-spacing: 0.1em;
 }

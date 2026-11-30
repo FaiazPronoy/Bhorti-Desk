@@ -37,12 +37,11 @@
 
   /* A 1.2 scale from 16: 13, 16, 19, 23, 28, 33, and 48 for the countdown only. */
   --text-13: 0.8125rem;
-  --text-15: 1rem;
-  --text-17: 1rem;
-  --text-20: 1.1875rem;
-  --text-24: 1.4375rem;
+  --text-16: 1rem;
+  --text-19: 1.1875rem;
+  --text-23: 1.4375rem;
   --text-28: 1.75rem;
-  --text-32: 2.0625rem;
+  --text-33: 2.0625rem;
   --text-48: 3rem;
 
   --space-1: 4px;

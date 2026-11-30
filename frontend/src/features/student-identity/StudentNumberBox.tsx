@@ -89,7 +89,8 @@ export function StudentNumberBox() {
           )}
         </div>
       </div>
-      <p id={messageId} className={message ? "student-bar__message" : "student-bar__message student-bar__message--ok"} aria-live="polite">
+      {/* "Saved" is only read out: the last four digits beside the box already show it. */}
+      <p id={messageId} className={message ? "student-bar__message" : "sr-only"} aria-live="polite">
         {message ? t(message) : isValid ? t("student.saved") : ""}
         <span className="sr-only">{` ${count} / ${BIRTH_REGISTRATION_LENGTH}`}</span>
       </p>

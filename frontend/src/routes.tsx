@@ -1,4 +1,5 @@
-import type { RouteObject } from "react-router";
+import { Navigate, type RouteObject } from "react-router";
+import type { ReactElement } from "react";
 import { App } from "./App";
 import { NotFoundPage } from "./components/NotFoundPage";
 import { ApplicationPage } from "./features/applications/ApplicationPage";
@@ -10,7 +11,13 @@ import { StaffLoginPage } from "./features/account/StaffLoginPage";
 import { StudentsPage } from "./features/account/StudentsPage";
 import { SandboxPayPage } from "./features/payments/SandboxPayPage";
 import { SlipPage } from "./features/slip/SlipPage";
+import { signInRequired } from "./lib/runtimeConfig";
 import { VerifyPage } from "./features/slip/VerifyPage";
+
+// Guardian accounts exist only with sign-in on. Without it these pages have nothing to do.
+function GuardianAccount({ page }: { page: ReactElement }) {
+  return signInRequired() ? page : <Navigate to="/" replace />;
+}
 
 export const routes: RouteObject[] = [
   {
@@ -21,9 +28,9 @@ export const routes: RouteObject[] = [
       { path: "applications", element: <MyApplicationsPage /> },
       { path: "applications/:holdId", element: <ApplicationPage /> },
       { path: "school-office", element: <CreateClassPage /> },
-      { path: "login", element: <LoginPage /> },
+      { path: "login", element: <GuardianAccount page={<LoginPage />} /> },
       { path: "staff/login", element: <StaffLoginPage /> },
-      { path: "students", element: <StudentsPage /> },
+      { path: "students", element: <GuardianAccount page={<StudentsPage />} /> },
       { path: "pay/:paymentId", element: <SandboxPayPage /> },
       { path: "applications/:holdId/slip", element: <SlipPage /> },
       { path: "verify/:code", element: <VerifyPage /> },

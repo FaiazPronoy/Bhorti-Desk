@@ -100,6 +100,28 @@ export interface ClassRules {
 
 export type ClassRulesForm = Omit<ClassRules, "classId">;
 
+// What anyone may know about a class before applying.
+export interface PublicClass extends ClassRules {
+  window: SessionWindow | "CLOSED";
+}
+
+export type StaffRole = "ADMIN" | "OFFICER";
+
+export interface StaffMember {
+  id: string;
+  email: string;
+  fullName: string;
+  role: StaffRole;
+  disabled: boolean;
+}
+
+export interface NewStaff {
+  email: string;
+  fullName: string;
+  role: StaffRole;
+  password: string;
+}
+
 export interface Applicant {
   studentNameBn: string;
   studentNameEn: string;
@@ -258,6 +280,7 @@ export interface Student {
 export interface NewStudent {
   birthRegistrationNumber: string;
   fullName: string;
-  dateOfBirth: string;
+  // An empty date goes as null, so it gets its own clear field error.
+  dateOfBirth: string | null;
   gender: Gender | "";
 }

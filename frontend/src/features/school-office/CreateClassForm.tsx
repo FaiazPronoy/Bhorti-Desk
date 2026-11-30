@@ -31,7 +31,10 @@ export function CreateClassForm() {
 
   const create = useMutation({
     mutationFn: ({ name, totalSeats }: { name: string; totalSeats: number }) => admissionApi.createClass(name, totalSeats),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: classListKey }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: classListKey });
+      void queryClient.invalidateQueries({ queryKey: ["office"] });
+    },
   });
 
   // The server checks everything again; this is only so people see mistakes early.
@@ -74,8 +77,8 @@ export function CreateClassForm() {
         onError: (error) => {
           if (isApiError(error) && Object.keys(error.fieldErrors).length > 0) {
             setFieldErrors({
-              name: error.fieldErrors.name,
-              totalSeats: error.fieldErrors.totalSeats,
+              name: error.fieldErrors.name && t("office.edit.name"),
+              totalSeats: error.fieldErrors.totalSeats && t("office.edit.seats"),
             });
           }
           setFormError(errorMessageKey(error));

@@ -1,5 +1,6 @@
-import { Link, useSearchParams } from "react-router";
-import { useMe } from "../account/useAccount";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { admissionApi } from "../../api/admissionApiClient";
+import { useMe, useResetAccount } from "../account/useAccount";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import type { MessageKey } from "../../i18n/en";
 import { signInRequired } from "../../lib/runtimeConfig";
@@ -10,22 +11,23 @@ import { OfficeClassAdmin } from "./OfficeClassAdmin";
 import { OfficeDashboard } from "./OfficeDashboard";
 import { OfficeReview } from "./OfficeReview";
 import { OfficeSessions } from "./OfficeSessions";
+import { OfficeStaff } from "./OfficeStaff";
 
-const tabs: { id: string; label: MessageKey }[] = [
+const tabs: { id: string; label: MessageKey; adminOnly?: boolean }[] = [
   { id: "classes", label: "officeTabs.classes" },
   { id: "review", label: "officeTabs.review" },
   { id: "dashboard", label: "officeTabs.dashboard" },
-  { id: "session", label: "officeTabs.session" },
-  { id: "audit", label: "officeTabs.audit" },
+  { id: "session", label: "officeTabs.session", adminOnly: true },
+  { id: "staff", label: "officeTabs.staff" },
+  { id: "audit", label: "officeTabs.audit", adminOnly: true },
 ];
 
 // A quiet application frame: one tab rail, one white work area. The first tab keeps the
 // original "create a class" screen, which works without signing in by default.
 export function CreateClassPage() {
   const { t } = useLanguage();
-  const me = useMe();
+  const me = useMe(true);
   const [params] = useSearchParams();
-  const tab = tabs.some((item) => item.id === params.get("tab")) ? params.get("tab")! : "classes";
   const staffOnly = signInRequired();
   if (staffOnly && me.isPending) return null;
   // With sign-in on, only school office staff see the page. The API checks this too.
@@ -42,11 +44,20 @@ export function CreateClassPage() {
       </section>
     );
   }
+
+  // Officers review and read reports. The setup of the school is for admins.
+  const isOfficer = me.data?.role === "OFFICER";
+  const shownTabs = tabs.filter((item) => !(item.adminOnly && isOfficer));
+  const tab = shownTabs.find((item) => item.id === params.get("tab"))?.id ?? "classes";
   return (
     <section className="page">
-      <h1 className="page-title">{t("office.title")}</h1>
+      <div className="office-head">
+        <h1 className="page-title">{t("office.title")}</h1>
+        {/* With sign-in on, the strip under the header already has this button. */}
+        {!staffOnly && me.data?.kind === "STAFF" && <StaffSignOut />}
+      </div>
       <nav className="office-tabs" aria-label={t("officeTabs.label")}>
-        {tabs.map((item) => (
+        {shownTabs.map((item) => (
           <Link key={item.id} to={`/school-office?tab=${item.id}`} className={`office-tabs__tab ${tab === item.id ? "office-tabs__tab--active" : ""}`} aria-current={tab === item.id ? "page" : undefined}>
             {t(item.label)}
           </Link>
@@ -54,17 +65,19 @@ export function CreateClassPage() {
       </nav>
       {tab === "classes" && (
         <>
-          <div className="office-layout">
-            <CreateClassForm />
+          <div className={isOfficer ? "" : "office-layout"}>
+            {!isOfficer && <CreateClassForm />}
             <div>
               <h2 className="section-title">{t("office.liveTable")}</h2>
               <ClassRegister showActions={false} />
             </div>
           </div>
-          <section className="office-section">
-            <h2 className="section-title">{t("officeClasses.title")}</h2>
-            <OfficeClassAdmin />
-          </section>
+          {!isOfficer && (
+            <section className="office-section">
+              <h2 className="section-title">{t("officeClasses.title")}</h2>
+              <OfficeClassAdmin />
+            </section>
+          )}
         </>
       )}
       {tab === "review" && (
@@ -85,6 +98,12 @@ export function CreateClassPage() {
           <OfficeSessions />
         </section>
       )}
+      {tab === "staff" && (
+        <section>
+          <h2 className="section-title">{t("officeTabs.staff")}</h2>
+          <OfficeStaff me={me.data} />
+        </section>
+      )}
       {tab === "audit" && (
         <section>
           <h2 className="section-title">{t("officeTabs.audit")}</h2>
@@ -92,5 +111,26 @@ export function CreateClassPage() {
         </section>
       )}
     </section>
+  );
+}
+
+function StaffSignOut() {
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const resetAccount = useResetAccount();
+
+  async function signOut() {
+    try {
+      await admissionApi.logout();
+    } finally {
+      await resetAccount();
+      navigate("/staff/login");
+    }
+  }
+
+  return (
+    <button type="button" className="button button--quiet" onClick={() => void signOut()}>
+      {t("account.signOut")}
+    </button>
   );
 }

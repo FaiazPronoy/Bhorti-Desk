@@ -6,7 +6,7 @@ import { timeUntil, useSeason, windowAt } from "./useSeason";
 
 // First thing a guardian sees: is admission open, and for how long.
 export function SessionStatus() {
-  const { t, language, number } = useLanguage();
+  const { t, language } = useLanguage();
   const season = useSeason();
   const now = useServerNow();
   const session = season.data?.session;
@@ -17,7 +17,8 @@ export function SessionStatus() {
   const left = timeUntil(target, now);
   const pad = (value: number) => String(value).padStart(2, "0");
   const parts = [
-    { value: number(left.days), label: t("season.days") },
+    // Latin digits like every countdown, so the clock never mixes two kinds.
+    { value: String(left.days), label: t("season.days") },
     { value: pad(left.hours), label: t("season.hours") },
     { value: pad(left.minutes), label: t("season.minutes") },
     { value: pad(left.seconds), label: t("season.seconds") },

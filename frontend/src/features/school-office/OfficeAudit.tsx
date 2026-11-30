@@ -1,41 +1,68 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { admissionApi } from "../../api/admissionApiClient";
+import { admissionApi, type AuditFilter } from "../../api/admissionApiClient";
+import { TextField } from "../../components/TextField";
 import { useLanguage } from "../../i18n/LanguageProvider";
+import { en, type MessageKey } from "../../i18n/en";
 import { formatDateTime } from "../../i18n/formatNumber";
 import { OfficeGate } from "./OfficeGate";
 
 const actions = [
-  "SESSION_CREATED", "SESSION_PUBLISHED", "SESSION_CLOSED", "SESSION_CLASS_ADDED", "CLASS_RULES_SAVED",
-  "CLASS_EDITED", "CLASS_CLOSED", "CLASS_REOPENED", "APPLICATION_VERIFIED", "APPLICATION_REJECTED", "DOCUMENT_VIEWED",
-];
+  "SESSION_CREATED", "SESSION_UPDATED", "SESSION_PUBLISHED", "SESSION_CLOSED", "SESSION_CLASS_ADDED", "SESSION_CLASS_REMOVED",
+  "CLASS_RULES_SAVED", "CLASS_EDITED", "CLASS_CLOSED", "CLASS_REOPENED",
+  "APPLICATION_VERIFIED", "APPLICATION_REJECTED", "DOCUMENT_VIEWED",
+  "STAFF_CREATED", "STAFF_DISABLED", "STAFF_ENABLED", "PASSWORD_CHANGED",
+] as const;
+
+// Midnight at the start of a local day, as an exact moment. dayOffset 1 is the next day.
+function startOfDay(date: string, dayOffset = 0): string {
+  if (!date) return "";
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(year, month - 1, day + dayOffset).toISOString();
+}
 
 export function OfficeAudit() {
   const { t, language } = useLanguage();
   const [action, setAction] = useState("");
-  const audit = useQuery({ queryKey: ["office", "audit", action], queryFn: () => admissionApi.officeAudit(action), retry: false });
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  // The last day counts in full.
+  const filter: AuditFilter = { action, from: startOfDay(from), to: startOfDay(to, 1) };
+  const audit = useQuery({ queryKey: ["office", "audit", filter], queryFn: () => admissionApi.officeAudit(filter), retry: false, placeholderData: keepPreviousData });
+  const actionName = (name: string) => {
+    const key = `audit.action.${name}`;
+    return key in en ? t(key as MessageKey) : name;
+  };
+  const targetName = (name: string) => {
+    const key = `audit.target.${name}`;
+    return key in en ? t(key as MessageKey) : name;
+  };
 
   return (
-    <div className="audit">
-      <div className="audit__filters">
-        <label htmlFor="audit-action" className="field__label">
-          {t("audit.filter")}
-        </label>
-        <select id="audit-action" className="field__input field__select" value={action} onChange={(event) => setAction(event.target.value)}>
-          <option value="">{t("audit.all")}</option>
-          {actions.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <a className="button button--quiet" href={admissionApi.csvUrl("/office/audit.csv", action)}>
-          {t("dashboard.csv")}
-        </a>
-      </div>
-      <OfficeGate query={audit}>
-        {(entries) =>
-          entries.length === 0 ? (
+    <OfficeGate query={audit}>
+      {(entries) => (
+        <div className="audit">
+          <div className="audit__filters">
+            <div className="field">
+              <label htmlFor="audit-action" className="field__label">
+                {t("audit.filter")}
+              </label>
+              <select id="audit-action" className="field__input field__select" value={action} onChange={(event) => setAction(event.target.value)}>
+                <option value="">{t("audit.all")}</option>
+                {actions.map((name) => (
+                  <option key={name} value={name}>
+                    {actionName(name)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <TextField label={t("audit.from")} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+            <TextField label={t("audit.to")} type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+            <a className="button button--secondary" href={admissionApi.auditCsvUrl(filter)} download>
+              {t("dashboard.csv")}
+            </a>
+          </div>
+          {entries.length === 0 ? (
             <p className="sheet empty-state">{t("audit.empty")}</p>
           ) : (
             <table className="fill-table">
@@ -50,19 +77,19 @@ export function OfficeAudit() {
               <tbody>
                 {entries.map((entry) => (
                   <tr key={entry.id}>
-                    <td>{formatDateTime(entry.createdAt, language)}</td>
-                    <td className="mono">{entry.action}</td>
-                    <td className="mono">
-                      {entry.targetType} {entry.targetId.slice(-6)}
+                    <td className="nowrap">{formatDateTime(entry.createdAt, language)}</td>
+                    <td>{actionName(entry.action)}</td>
+                    <td>
+                      {targetName(entry.targetType)} <span className="mono">{entry.targetId.slice(-6)}</span>
                     </td>
-                    <td>{entry.detail}</td>
+                    <td className="audit__detail">{entry.detail}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          )
-        }
-      </OfficeGate>
-    </div>
+          )}
+        </div>
+      )}
+    </OfficeGate>
   );
 }

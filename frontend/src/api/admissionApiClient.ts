@@ -9,6 +9,9 @@ import type {
   ClassRules,
   ClassRulesForm,
   ClassSeatSummary,
+  PublicClass,
+  NewStaff,
+  StaffMember,
   ConfirmedHold,
   CreatedHold,
   CurrentSeason,
@@ -34,7 +37,9 @@ import type {
 import { apiBaseUrl } from "../lib/runtimeConfig";
 import { rememberServerTime } from "../lib/serverClock";
 
-const REQUEST_TIMEOUT_MS = 10_000;
+const READ_TIMEOUT_MS = 10_000;
+// Applying in a rush waits its turn at the class. Giving up early would hide the answer.
+const WRITE_TIMEOUT_MS = 45_000;
 
 // ---- Can we reach the server? Read by the banner at the top of every page.
 
@@ -67,6 +72,7 @@ interface RequestOptions {
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const method = options.method ?? "GET";
   // Marks every call as coming from this app. The API refuses a signed-in request
   // without it, which stops forged form posts from other sites.
   const headers: Record<string, string> = { "X-Bhorti-Request": "1" };
@@ -78,12 +84,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   let response: Response;
   try {
     response = await fetch(apiBaseUrl() + path, {
-      method: options.method ?? "GET",
+      method,
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       // The session cookie is HttpOnly: the page never sees it, the browser just sends it.
       credentials: "include",
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(method === "GET" ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS),
     });
   } catch {
     // No connection, DNS failure, CORS failure or the timeout.
@@ -112,12 +118,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
 // Files need a multipart body and come back as bytes, so they skip the JSON helper but
 // keep the same headers, timeout and error handling.
-async function sendFile(path: string, studentId: string, method: "GET" | "PUT", body?: FormData): Promise<Response> {
+async function sendFile(path: string, studentId: string | null, method: "GET" | "PUT", body?: FormData): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(apiBaseUrl() + path, {
       method,
-      headers: { "X-Bhorti-Request": "1", "X-Student-Id": studentId },
+      headers: { "X-Bhorti-Request": "1", ...(studentId ? { "X-Student-Id": studentId } : {}) },
       body,
       credentials: "include",
       signal: AbortSignal.timeout(30_000),
@@ -131,6 +137,20 @@ async function sendFile(path: string, studentId: string, method: "GET" | "PUT", 
   return response;
 }
 
+export interface AuditFilter {
+  action: string;
+  // Exact moments, or empty for no limit.
+  from: string;
+  to: string;
+}
+
+function auditQuery(filter: AuditFilter): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filter)) if (value) params.set(name, value);
+  const text = params.toString();
+  return text ? `?${text}` : "";
+}
+
 async function readJson<T>(response: Response): Promise<T | undefined> {
   try {
     return (await response.json()) as T;
@@ -139,7 +159,7 @@ async function readJson<T>(response: Response): Promise<T | undefined> {
   }
 }
 
-// ---- The eight endpoints.
+// ---- The endpoints.
 
 export const admissionApi = {
   createClass: (name: string, totalSeats: number) =>
@@ -180,6 +200,12 @@ export const admissionApi = {
 
   createSession: (form: SessionForm) => request<AdmissionSession>("/office/sessions", { method: "POST", body: form }),
 
+  updateSession: (id: string, form: SessionForm) =>
+    request<AdmissionSession>(`/office/sessions/${encodeURIComponent(id)}`, { method: "PUT", body: form }),
+
+  removeClassFromSession: (id: string, classId: string) =>
+    request<AdmissionSession>(`/office/sessions/${encodeURIComponent(id)}/classes/${encodeURIComponent(classId)}`, { method: "DELETE" }),
+
   publishSession: (id: string) => request<AdmissionSession>(`/office/sessions/${encodeURIComponent(id)}/publish`, { method: "POST" }),
 
   closeSession: (id: string) => request<AdmissionSession>(`/office/sessions/${encodeURIComponent(id)}/close`, { method: "POST" }),
@@ -219,20 +245,8 @@ export const admissionApi = {
   rejectApplication: (holdId: string, reason: string) =>
     request<OfficeApplication>(`/office/applications/${encodeURIComponent(holdId)}/reject`, { method: "POST", body: { reason } }),
 
-  officeDocumentBlob: async (holdId: string, kind: DocumentKind) => {
-    let response: Response;
-    try {
-      response = await fetch(`${apiBaseUrl()}/office/applications/${encodeURIComponent(holdId)}/documents/${kind.toLowerCase()}`, {
-        headers: { "X-Bhorti-Request": "1" },
-        credentials: "include",
-        signal: AbortSignal.timeout(30_000),
-      });
-    } catch {
-      throw new ApiError("network", 0);
-    }
-    if (!response.ok) throw new ApiError("api", response.status, await readJson<ApiErrorBody>(response));
-    return response.blob();
-  },
+  officeDocumentBlob: async (holdId: string, kind: DocumentKind) =>
+    (await sendFile(`/office/applications/${encodeURIComponent(holdId)}/documents/${kind.toLowerCase()}`, null, "GET")).blob(),
 
   myWaitlist: (studentId: string) => request<WaitlistPlace[]>("/me/waitlist", { studentId }),
 
@@ -252,11 +266,22 @@ export const admissionApi = {
 
   officeReport: () => request<OfficeReport>("/office/reports"),
 
-  officeAudit: (action: string) => request<AuditEntry[]>(`/office/audit${action ? `?action=${encodeURIComponent(action)}` : ""}`),
+  officeAudit: (filter: AuditFilter) => request<AuditEntry[]>(`/office/audit${auditQuery(filter)}`),
 
   // CSV files are links to the API, opened by the browser with the session cookie.
-  csvUrl: (path: "/office/reports/classes.csv" | "/office/audit.csv", action = "") =>
-    `${apiBaseUrl()}${path}${action ? `?action=${encodeURIComponent(action)}` : ""}`,
+  classesCsvUrl: () => `${apiBaseUrl()}/office/reports/classes.csv`,
+
+  auditCsvUrl: (filter: AuditFilter) => `${apiBaseUrl()}/office/audit.csv${auditQuery(filter)}`,
+
+  staff: () => request<StaffMember[]>("/office/staff"),
+
+  addStaff: (form: NewStaff) => request<StaffMember>("/office/staff", { method: "POST", body: form }),
+
+  setStaffDisabled: (id: string, disabled: boolean) =>
+    request<StaffMember>(`/office/staff/${encodeURIComponent(id)}/${disabled ? "disable" : "enable"}`, { method: "POST" }),
+
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>("/auth/staff/password", { method: "POST", body: { currentPassword, newPassword } }),
 
   slip: (holdId: string, studentId: string) => request<Slip>(`/applications/${encodeURIComponent(holdId)}/slip`, { studentId }),
 
@@ -264,7 +289,7 @@ export const admissionApi = {
 
   myNotices: (studentId: string) => request<Notice[]>("/me/notices", { studentId }),
 
-  classRules: () => request<ClassRules[]>("/season/class-rules"),
+  classRules: () => request<PublicClass[]>("/season/class-rules"),
 
   saveClassRules: (classId: string, rules: ClassRulesForm) =>
     request<ClassRules>(`/office/classes/${encodeURIComponent(classId)}/rules`, { method: "PUT", body: rules }),
@@ -283,6 +308,8 @@ export const admissionApi = {
   myStudents: () => request<Student[]>("/me/students"),
 
   addStudent: (student: NewStudent) => request<Student>("/me/students", { method: "POST", body: student }),
+
+  removeStudent: (id: string) => request<void>(`/me/students/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   myHolds: async (studentId: string) => {
     const holds = await request<StudentHold[]>("/me/holds", { studentId });

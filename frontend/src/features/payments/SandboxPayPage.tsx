@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { admissionApi } from "../../api/admissionApiClient";
@@ -7,6 +7,7 @@ import { Button } from "../../components/Button";
 import { InlineAlert } from "../../components/InlineAlert";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import type { MessageKey } from "../../i18n/en";
+import { holdKey, useRefreshSeats } from "../applications/useSeatHold";
 
 // The sandbox gateway's hosted page. A real gateway would show its own page on its own
 // address; this one lives in the app and says on every line that no money moves.
@@ -14,6 +15,8 @@ export function SandboxPayPage() {
   const { paymentId = "" } = useParams();
   const { t, number } = useLanguage();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const refreshSeats = useRefreshSeats();
   const page = useQuery({ queryKey: ["sandbox", paymentId], queryFn: () => admissionApi.sandboxPage(paymentId), retry: false });
   const [error, setError] = useState<MessageKey | null>(null);
   const [failed, setFailed] = useState(false);
@@ -21,6 +24,9 @@ export function SandboxPayPage() {
   const decide = useMutation({
     mutationFn: (outcome: "PAID" | "FAILED") => admissionApi.sandboxDecide(paymentId, outcome),
     onSuccess: (result) => {
+      setError(null);
+      if (page.data) void queryClient.invalidateQueries({ queryKey: holdKey(page.data.holdId) });
+      refreshSeats();
       if (result.status === "PAID" && page.data) navigate(`/applications/${page.data.holdId}`, { state: { justPaid: true } });
       else if (result.status === "FAILED") setFailed(true);
       else void page.refetch();
@@ -73,6 +79,7 @@ export function SandboxPayPage() {
           </div>
         )}
         {(failed || data.status === "FAILED") && <InlineAlert>{t("payment.failed")}</InlineAlert>}
+        {data.status === "PAID" && <InlineAlert tone="success">{t("payment.status.PAID")}</InlineAlert>}
         {data.status === "LATE" && <InlineAlert>{t("payment.late")}</InlineAlert>}
         {error && <InlineAlert>{t(error)}</InlineAlert>}
         <p className="back-link">

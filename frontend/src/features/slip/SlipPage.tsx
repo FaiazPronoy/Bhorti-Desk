@@ -25,7 +25,6 @@ export function SlipPage() {
     queryKey: ["student", studentId, "slip-photo", holdId],
     queryFn: () => admissionApi.documentBlob(holdId, studentId!, "PHOTO"),
     enabled: Boolean(slip.data?.hasPhoto),
-    staleTime: Infinity,
   });
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   useEffect(() => {

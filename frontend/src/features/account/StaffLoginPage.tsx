@@ -7,6 +7,7 @@ import { InlineAlert } from "../../components/InlineAlert";
 import { TextField } from "../../components/TextField";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import type { MessageKey } from "../../i18n/en";
+import { signInRequired } from "../../lib/runtimeConfig";
 import { useResetAccount } from "./useAccount";
 
 export function StaffLoginPage() {
@@ -47,9 +48,11 @@ export function StaffLoginPage() {
         </Button>
         {error && <InlineAlert>{t(error)}</InlineAlert>}
       </form>
-      <p className="back-link">
-        <Link to="/login">{t("account.guardianLink")}</Link>
-      </p>
+      {signInRequired() && (
+        <p className="back-link">
+          <Link to="/login">{t("account.guardianLink")}</Link>
+        </p>
+      )}
     </section>
   );
 }

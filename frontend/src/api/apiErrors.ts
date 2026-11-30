@@ -64,6 +64,15 @@ const messageByCode: Record<string, MessageKey> = {
   ALREADY_WAITING: "error.alreadyWaiting",
   SLIP_INVALID: "error.slipInvalid",
   SESSION_ALREADY_PUBLISHED: "error.sessionAlreadyPublished",
+  DETAILS_REQUIRED: "error.detailsRequired",
+  PAYMENT_REQUIRED: "error.paymentRequired",
+  APPLICATION_INCOMPLETE: "error.applicationIncomplete",
+  STUDENT_IN_USE: "error.studentInUse",
+  STAFF_EXISTS: "error.staffExists",
+  STAFF_NOT_FOUND: "error.notFound",
+  PASSWORD_WRONG: "error.passwordWrong",
+  DEMO_LOCKED: "error.demoLocked",
+  CSRF_REQUIRED: "error.unknown",
 };
 
 // The plain words to show for an error, as a dictionary key.

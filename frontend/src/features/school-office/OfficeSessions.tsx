@@ -3,14 +3,17 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { admissionApi } from "../../api/admissionApiClient";
 import { errorMessageKey, isApiError } from "../../api/apiErrors";
-import type { AdmissionSession } from "../../api/apiTypes";
+import type { AdmissionSession, SessionForm } from "../../api/apiTypes";
 import { Button } from "../../components/Button";
 import { InlineAlert } from "../../components/InlineAlert";
 import { TextField } from "../../components/TextField";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import type { MessageKey } from "../../i18n/en";
+import { fieldMessage } from "../../i18n/fieldMessage";
 import { formatDateTime } from "../../i18n/formatNumber";
 import { useClassList } from "../classes/useClassList";
+import { classRulesKey } from "../classes/useClassRules";
+import { digitsOnly } from "../student-identity/birthRegistrationNumber";
 import { seasonKey } from "../season/useSeason";
 import { OfficeClassRules } from "./OfficeClassRules";
 
@@ -44,8 +47,10 @@ export function OfficeSessions() {
           ))}
         </ul>
       )}
-      <NewSessionForm />
-      <OfficeClassRules />
+      <div className="office-pair">
+        <SessionEditor />
+        <OfficeClassRules />
+      </div>
     </div>
   );
 }
@@ -55,6 +60,7 @@ function useRefreshSessions() {
   return () => {
     void queryClient.invalidateQueries({ queryKey: officeSessionsKey });
     void queryClient.invalidateQueries({ queryKey: seasonKey });
+    void queryClient.invalidateQueries({ queryKey: classRulesKey });
   };
 }
 
@@ -63,6 +69,7 @@ function SessionRow({ session }: { session: AdmissionSession }) {
   const classes = useClassList();
   const refresh = useRefreshSessions();
   const [classId, setClassId] = useState("");
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const onError = (caught: unknown) => setError(errorMessageKey(caught));
   const onSuccess = () => {
@@ -73,6 +80,8 @@ function SessionRow({ session }: { session: AdmissionSession }) {
   const publish = useMutation({ mutationFn: () => admissionApi.publishSession(session.id), onSuccess, onError });
   const close = useMutation({ mutationFn: () => admissionApi.closeSession(session.id), onSuccess, onError });
   const attach = useMutation({ mutationFn: () => admissionApi.addClassToSession(session.id, classId), onSuccess, onError });
+  const detach = useMutation({ mutationFn: (id: string) => admissionApi.removeClassFromSession(session.id, id), onSuccess, onError });
+  const attached = (classes.data ?? []).filter((item) => session.classIds.includes(item.id));
   const available = (classes.data ?? []).filter((item) => !session.classIds.includes(item.id));
 
   return (
@@ -105,9 +114,9 @@ function SessionRow({ session }: { session: AdmissionSession }) {
             </Button>
           </>
         )}
-        {session.status === "DRAFT" && (
+        {session.status !== "PUBLISHED" && (
           <Button variant="secondary" pending={publish.isPending} onClick={() => publish.mutate()}>
-            {t("office.sessionPublish")}
+            {t(session.status === "CLOSED" ? "office.sessionReopen" : "office.sessionPublish")}
           </Button>
         )}
         {session.status === "PUBLISHED" && (
@@ -115,31 +124,64 @@ function SessionRow({ session }: { session: AdmissionSession }) {
             {t("office.sessionClose")}
           </Button>
         )}
+        <Button variant="quiet" aria-expanded={editing} onClick={() => setEditing((value) => !value)}>
+          {t("officeClasses.edit")}
+        </Button>
       </div>
+      {attached.length > 0 && (
+        <ul className="office-session__classes">
+          {attached.map((item) => (
+            <li key={item.id}>
+              <span>{item.name}</span>
+              <Button
+                variant="quiet"
+                aria-label={t("office.sessionRemoveClass", { name: item.name })}
+                pending={detach.isPending && detach.variables === item.id}
+                onClick={() => detach.mutate(item.id)}
+              >
+                {t("office.sessionRemove")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && <SessionEditor session={session} onSaved={() => setEditing(false)} />}
       {error && <InlineAlert>{t(error)}</InlineAlert>}
     </li>
   );
 }
 
-function NewSessionForm() {
+// "2027-01-05T09:00" in this device's own time, for a datetime-local box.
+function toLocalBox(iso: string): string {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+// Makes a new session, or changes the one it is given.
+function SessionEditor({ session, onSaved }: { session?: AdmissionSession; onSaved?: () => void }) {
   const { t } = useLanguage();
   const refresh = useRefreshSessions();
-  const [year, setYear] = useState("");
-  const [name, setName] = useState("");
-  const [opensAt, setOpensAt] = useState("");
-  const [closesAt, setClosesAt] = useState("");
+  const [year, setYear] = useState(session ? String(session.academicYear) : "");
+  const [name, setName] = useState(session?.name ?? "");
+  const [opensAt, setOpensAt] = useState(session ? toLocalBox(session.opensAt) : "");
+  const [closesAt, setClosesAt] = useState(session ? toLocalBox(session.closesAt) : "");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
+  const [saved, setSaved] = useState(false);
 
-  const create = useMutation({
-    mutationFn: admissionApi.createSession,
+  const save = useMutation({
+    mutationFn: (form: SessionForm) => (session ? admissionApi.updateSession(session.id, form) : admissionApi.createSession(form)),
     onSuccess: () => {
-      setYear("");
-      setName("");
-      setOpensAt("");
-      setClosesAt("");
+      if (!session) {
+        setYear("");
+        setName("");
+        setOpensAt("");
+        setClosesAt("");
+      }
       setFieldErrors({});
+      setSaved(true);
       refresh();
+      onSaved?.();
     },
     onError: (error) => {
       setFieldErrors(isApiError(error) ? error.fieldErrors : {});
@@ -150,22 +192,24 @@ function NewSessionForm() {
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     setFormError(null);
+    setSaved(false);
     // The picker gives local time with no zone. Turned into an exact moment here.
     const exact = (value: string) => (value ? new Date(value).toISOString() : null);
-    create.mutate({ academicYear: year ? Number(year) : null, name: name.trim(), opensAt: exact(opensAt), closesAt: exact(closesAt) });
+    save.mutate({ academicYear: year ? Number(year) : null, name: name.trim(), opensAt: exact(opensAt), closesAt: exact(closesAt) });
   }
 
   return (
     <form className="sheet office-form" onSubmit={onSubmit} noValidate>
-      <h3 className="section-title">{t("office.sessionNew")}</h3>
-      <TextField label={t("office.sessionName")} maxLength={100} value={name} onChange={(event) => setName(event.target.value)} error={fieldErrors.name} />
-      <TextField label={t("office.sessionYear")} inputMode="numeric" maxLength={4} className="field--short" value={year} onChange={(event) => setYear(event.target.value.replace(/\D/g, ""))} error={fieldErrors.academicYear} />
-      <TextField label={t("office.sessionOpens")} type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} error={fieldErrors.opensAt} />
-      <TextField label={t("office.sessionCloses")} type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} error={fieldErrors.closesAt} />
-      <Button type="submit" pending={create.isPending}>
+      <h3 className="section-title">{t(session ? "office.sessionEdit" : "office.sessionNew")}</h3>
+      <TextField label={t("office.sessionName")} maxLength={100} value={name} onChange={(event) => setName(event.target.value)} error={fieldMessage(t, fieldErrors.name)} />
+      <TextField label={t("office.sessionYear")} inputMode="numeric" maxLength={4} className="field--short" value={year} onChange={(event) => setYear(digitsOnly(event.target.value))} error={fieldMessage(t, fieldErrors.academicYear)} />
+      <TextField label={t("office.sessionOpens")} type="datetime-local" value={opensAt} onChange={(event) => setOpensAt(event.target.value)} error={fieldMessage(t, fieldErrors.opensAt)} />
+      <TextField label={t("office.sessionCloses")} type="datetime-local" value={closesAt} onChange={(event) => setClosesAt(event.target.value)} error={fieldMessage(t, fieldErrors.closesAt)} />
+      <Button type="submit" pending={save.isPending}>
         {t("office.sessionCreate")}
       </Button>
       {formError && <InlineAlert>{t(formError)}</InlineAlert>}
+      {saved && <InlineAlert tone="success">{t("office.sessionSaved")}</InlineAlert>}
     </form>
   );
 }

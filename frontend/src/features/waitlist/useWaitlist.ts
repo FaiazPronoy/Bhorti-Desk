@@ -27,6 +27,15 @@ export function useNotices() {
   });
 }
 
+export function useLeaveWaitlist() {
+  const queryClient = useQueryClient();
+  const { studentId } = useStudentId();
+  return useMutation({
+    mutationFn: (classId: string) => admissionApi.leaveWaitlist(classId, studentId!),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: waitlistKey(studentId) }),
+  });
+}
+
 export function useJoinWaitlist() {
   const queryClient = useQueryClient();
   const { studentId } = useStudentId();

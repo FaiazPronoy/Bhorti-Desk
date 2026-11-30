@@ -9,7 +9,7 @@ import { useLanguage } from "../../i18n/LanguageProvider";
 export function OfficeGate<T>({ query, children }: { query: UseQueryResult<T>; children: (data: T) => ReactNode }) {
   const { t } = useLanguage();
   if (query.isPending) return <p className="loading-line">{t("common.loading")}</p>;
-  if (query.isError) {
+  if (query.isError && !query.data) {
     if (isApiError(query.error) && query.error.status === 401) {
       return (
         <div className="sheet empty-state">

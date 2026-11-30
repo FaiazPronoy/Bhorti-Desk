@@ -6,9 +6,11 @@ import { Button } from "../../components/Button";
 import { InlineAlert } from "../../components/InlineAlert";
 import { TextField } from "../../components/TextField";
 import { useLanguage } from "../../i18n/LanguageProvider";
-import { en, type MessageKey } from "../../i18n/en";
+import type { MessageKey } from "../../i18n/en";
+import { fieldMessage } from "../../i18n/fieldMessage";
 import { useClassList } from "../classes/useClassList";
 import { classRulesKey, useClassRules } from "../classes/useClassRules";
+import { digitsOnly } from "../student-identity/birthRegistrationNumber";
 
 export function OfficeClassRules() {
   const { t } = useLanguage();
@@ -62,12 +64,7 @@ export function OfficeClassRules() {
     save.mutate();
   }
 
-  const errorFor = (field: string) => {
-    const value = fieldErrors[field];
-    if (!value) return undefined;
-    return value in en ? t(value as MessageKey) : value;
-  };
-  const digitsOnly = (value: string) => value.replace(/\D/g, "");
+  const errorFor = (field: string) => fieldMessage(t, fieldErrors[field]);
 
   return (
     <form className="sheet office-form" onSubmit={onSubmit} noValidate>

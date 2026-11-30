@@ -36,7 +36,6 @@ export function LanguageProvider({ children, initialLanguage }: { children: Reac
 
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = (language === "bn" ? bn : en)["site.name"];
   }, [language]);
 
   const value = useMemo<LanguageContextValue>(() => {

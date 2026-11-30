@@ -1,8 +1,9 @@
 import { Link } from "react-router";
-import type { ClassSeatSummary, StudentHold } from "../../api/apiTypes";
+import type { ClassSeatSummary, PublicClass, StudentHold } from "../../api/apiTypes";
 import { Button } from "../../components/Button";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import type { MessageKey } from "../../i18n/en";
+import { formatDate } from "../../i18n/formatNumber";
 import { SeatBar } from "./SeatBar";
 
 interface ClassRegisterRowProps {
@@ -12,9 +13,9 @@ interface ClassRegisterRowProps {
   myActiveHold?: StudentHold;
   applying: boolean;
   applyDisabled: boolean;
-  // Inside an admission session that is not open right now.
-  notOpen?: boolean;
-  feeTaka?: number;
+  // Whether the class takes applications right now, and why not.
+  windowState?: PublicClass["window"];
+  rule?: PublicClass;
   waitingPosition?: number;
   joining?: boolean;
   onJoinWaitlist?: () => void;
@@ -25,9 +26,19 @@ interface ClassRegisterRowProps {
 
 // One line of the register. From 768 px up the cells line up under the column heads;
 // below that the same cells stack into a small sheet with their own labels.
-export function ClassRegisterRow({ seats, showActions, myActiveHold, applying, applyDisabled, notOpen = false, feeTaka, waitingPosition, joining = false, onJoinWaitlist, errorKey, errorHoldId, onApply }: ClassRegisterRowProps) {
-  const { t, number } = useLanguage();
+export function ClassRegisterRow({ seats, showActions, myActiveHold, applying, applyDisabled, windowState = "OPEN", rule, waitingPosition, joining = false, onJoinWaitlist, errorKey, errorHoldId, onApply }: ClassRegisterRowProps) {
+  const { t, number, language } = useLanguage();
+  const notOpen = windowState !== "OPEN";
+  const ageRule = rule ? ageRuleText(rule) : null;
   const isFull = seats.availableSeats <= 0;
+
+  function ageRuleText({ minAge, maxAge, ageCutoffDate }: PublicClass): string | null {
+    if (!ageCutoffDate) return null;
+    const values = { min: number(minAge ?? 0), max: number(maxAge ?? 0), date: formatDate(ageCutoffDate, language) };
+    if (minAge !== null && maxAge !== null) return minAge === maxAge ? t("classes.ageExact", values) : t("classes.ageBetween", values);
+    if (minAge !== null) return t("classes.ageFrom", values);
+    return maxAge !== null ? t("classes.ageTo", values) : null;
+  }
 
   const figures: { label: MessageKey; value: number; className: string }[] = [
     { label: "classes.total", value: seats.totalSeats, className: "" },
@@ -40,7 +51,8 @@ export function ClassRegisterRow({ seats, showActions, myActiveHold, applying, a
     <li className={`register-row ${showActions ? "" : "register-row--office"}`}>
       <div className="register-row__name">
         <h3 className="register-row__title">{seats.name}</h3>
-        {feeTaka !== undefined && feeTaka > 0 && <p className="register-row__fee">{t("classes.fee", { amount: number(feeTaka) })}</p>}
+        {rule && rule.feeTaka > 0 && <p className="register-row__fee">{t("classes.fee", { amount: number(rule.feeTaka) })}</p>}
+        {ageRule && <p className="register-row__fee">{ageRule}</p>}
       </div>
 
       <div className="register-row__picture">
@@ -67,7 +79,7 @@ export function ClassRegisterRow({ seats, showActions, myActiveHold, applying, a
             </div>
           ) : (
             <Button wide pending={applying} disabled={isFull || applyDisabled || notOpen} onClick={onApply}>
-              {notOpen ? t("classes.notOpen") : isFull ? t("classes.full") : t("classes.apply")}
+              {notOpen ? t(`classes.window.${windowState as "UPCOMING" | "ENDED" | "CLOSED"}`) : isFull ? t("classes.full") : t("classes.apply")}
             </Button>
           )}
           {!myActiveHold && isFull && !notOpen && onJoinWaitlist && (

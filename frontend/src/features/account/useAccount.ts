@@ -8,8 +8,9 @@ import { signInRequired } from "../../lib/runtimeConfig";
 export const meKey = ["account", "me"] as const;
 export const myStudentsKey = ["account", "students"] as const;
 
-// Who is signed in, or null. A 401 is an answer here, not an error.
-export function useMe() {
+// Who is signed in, or null. A 401 is an answer here, not an error. "always" is for the
+// school office, where staff sign in even when guardians do not.
+export function useMe(always = false) {
   return useQuery({
     queryKey: meKey,
     queryFn: async (): Promise<Me | null> => {
@@ -21,8 +22,7 @@ export function useMe() {
       }
     },
     staleTime: 60_000,
-    // With sign-in off nobody has an account, so there is nothing to ask.
-    enabled: signInRequired(),
+    enabled: always || signInRequired(),
   });
 }
 
@@ -34,8 +34,9 @@ export function useMyStudents(enabled: boolean) {
 export function useResetAccount() {
   const queryClient = useQueryClient();
   return useCallback(async () => {
-    queryClient.removeQueries({ queryKey: ["student"] });
-    queryClient.removeQueries({ queryKey: myStudentsKey });
+    for (const queryKey of [["student"], ["office"], ["hold"], ["sandbox"], myStudentsKey]) {
+      queryClient.removeQueries({ queryKey });
+    }
     await queryClient.invalidateQueries({ queryKey: meKey });
   }, [queryClient]);
 }

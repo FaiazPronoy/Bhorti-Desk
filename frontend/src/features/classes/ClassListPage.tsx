@@ -56,8 +56,15 @@ export function ClassRegister({ showActions }: { showActions: boolean }) {
   const join = useJoinWaitlist();
   const session = useSeason().data?.session;
   const now = useServerNow();
-  // Only classes inside a session that is not open wait. The API checks this again.
-  const isWaiting = (classId: string) => Boolean(session?.classIds.includes(classId) && windowAt(session, now) !== "OPEN");
+  const ruleFor = (classId: string) => rules.data?.find((rule) => rule.classId === classId);
+  // A class in the published session flips at the exact second, on the server clock. For
+  // the rest, the server's own word. The API checks this again when someone applies.
+  const windowFor = (classId: string) => {
+    const rule = ruleFor(classId);
+    if (rule?.window === "CLOSED") return "CLOSED";
+    if (session?.classIds.includes(classId)) return windowAt(session, now);
+    return rule?.window ?? "OPEN";
+  };
 
   function activeHoldFor(classId: string) {
     const now = serverNow();
@@ -155,8 +162,8 @@ export function ClassRegister({ showActions }: { showActions: boolean }) {
             myActiveHold={activeHoldFor(seats.id)}
             applying={apply.isPending && apply.variables?.classId === seats.id}
             applyDisabled={apply.isPending}
-            notOpen={isWaiting(seats.id)}
-            feeTaka={rules.data?.find((rule) => rule.classId === seats.id)?.feeTaka}
+            windowState={windowFor(seats.id)}
+            rule={ruleFor(seats.id)}
             waitingPosition={waitlist.data?.find((place) => place.classId === seats.id && place.status === "WAITING")?.position}
             joining={join.isPending && join.variables === seats.id}
             onJoinWaitlist={() => {

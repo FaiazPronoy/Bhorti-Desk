@@ -3,12 +3,16 @@ import { FullBenches, OfferRising } from "../../components/Illustrations";
 import type { NoticeKind } from "../../api/apiTypes";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import { formatDateTime } from "../../i18n/formatNumber";
-import { useNotices, useWaitlist } from "./useWaitlist";
+import { errorMessageKey } from "../../api/apiErrors";
+import { Button } from "../../components/Button";
+import { InlineAlert } from "../../components/InlineAlert";
+import { useLeaveWaitlist, useNotices, useWaitlist } from "./useWaitlist";
 
 // The places in line, with any seat offered from the waiting list first.
 export function WaitlistPlaces() {
   const { t, number } = useLanguage();
   const places = useWaitlist().data ?? [];
+  const leave = useLeaveWaitlist();
   if (places.length === 0) return null;
 
   return (
@@ -36,10 +40,14 @@ export function WaitlistPlaces() {
                 <h3 className="application-row__class">{place.className}</h3>
                 <p className="application-row__date">{t("waitlist.position", { position: number(place.position) })}</p>
               </div>
+              <Button variant="quiet" pending={leave.isPending && leave.variables === place.classId} onClick={() => leave.mutate(place.classId)}>
+                {t("waitlist.leave")}
+              </Button>
             </li>
           ),
         )}
       </ul>
+      {leave.isError && <InlineAlert>{t(errorMessageKey(leave.error))}</InlineAlert>}
     </section>
   );
 }

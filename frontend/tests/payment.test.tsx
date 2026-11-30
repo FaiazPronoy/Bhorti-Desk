@@ -13,7 +13,7 @@ const application = {
   expiresAt,
   serverTime: new Date().toISOString(),
   rules: { classId: "c1", minAge: null, maxAge: null, ageCutoffDate: null, feeTaka: 1500 },
-  applicant: null,
+  applicant: { studentNameBn: "আয়েশা রহমান", studentNameEn: "Ayesha Rahman", dateOfBirth: "2015-03-14", guardianName: "Karim Rahman", guardianPhone: "01712345678", previousSchool: null },
   documents: [],
   payment: null,
   review: null,

@@ -10,6 +10,7 @@ import { InlineAlert } from "../../components/InlineAlert";
 import { Spinner } from "../../components/Spinner";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import type { MessageKey } from "../../i18n/en";
+import { newKey } from "../../lib/newKey";
 import { useServerNow } from "../../lib/serverClock";
 import { useClassList } from "../classes/useClassList";
 import { useStudentId } from "../student-identity/useStudentId";
@@ -31,7 +32,7 @@ export function ApplicationPage() {
 }
 
 function ApplicationView({ holdId, justPaid }: { holdId: string; justPaid: boolean }) {
-  const { t } = useLanguage();
+  const { t, number } = useLanguage();
   const navigate = useNavigate();
   const { studentId, askForNumber } = useStudentId();
   const hold = useSeatHold(holdId);
@@ -41,11 +42,13 @@ function ApplicationView({ holdId, justPaid }: { holdId: string; justPaid: boole
     queryFn: () => admissionApi.application(holdId, studentId!),
     enabled: studentId !== null,
     retry: false,
+    // So the office's decision shows without a reload.
+    refetchInterval: 15_000,
   });
   const classes = useClassList();
   const pay = usePayFee(holdId);
   // One key for this visit, so a double tap or a retry starts one payment, not two.
-  const [paymentKey] = useState(() => crypto.randomUUID());
+  const [paymentKey] = useState(newKey);
   const startPayment = useMutation({ mutationFn: (id: string) => admissionApi.startPayment(holdId, id, paymentKey) });
   const cancel = useCancelHold(holdId);
   const applyAgain = useApplyForSeat();
@@ -115,16 +118,32 @@ function ApplicationView({ holdId, justPaid }: { holdId: string; justPaid: boole
   const seatsInClass = classes.data?.find((item) => item.id === data.classId);
   const className = data.className ?? seatsInClass?.name ?? "";
   const canPay = currentStatus === "HELD";
+  const fee = application.data?.rules?.feeTaka ?? 0;
+  // Details and documents can change until the office decides, also after paying.
+  const canEdit = (currentStatus === "HELD" || currentStatus === "CONFIRMED") && !application.data?.review;
+  const missing = application.data && (!application.data.applicant || application.data.documents.length < 2);
 
-  function onPay() {
+  async function onPay() {
     setActionError(null);
     if (!studentId) {
       askForNumber();
       return;
     }
+    // The fee and the details decide how to pay, so they are read first. Without them a
+    // class with a fee would be confirmed for nothing.
+    const details = application.data ?? (await application.refetch()).data;
+    if (!details) {
+      setActionError(errorMessageKey(application.error));
+      return;
+    }
+    if (!details.applicant) {
+      setActionError("error.detailsRequired");
+      document.querySelector<HTMLInputElement>(".applicant-form input")?.focus();
+      return;
+    }
     // A class with a fee goes through the sandbox gateway. One with no fee confirms
     // directly through the original endpoint, as before.
-    if ((application.data?.rules?.feeTaka ?? 0) > 0) {
+    if ((details.rules?.feeTaka ?? 0) > 0) {
       startPayment.mutate(studentId, {
         onSuccess: (started) => navigate(started.hostedPageUrl),
         onError: (error) => setActionError(errorMessageKey(error)),
@@ -179,6 +198,7 @@ function ApplicationView({ holdId, justPaid }: { holdId: string; justPaid: boole
         serial={application.data?.serial ?? data.serial}
         status={currentStatus} studentId={studentId} createdAt={data.createdAt}>
         {currentStatus === "HELD" && <HoldCountdown expiresAt={data.expiresAt} startedAt={data.createdAt} now={now} />}
+        {currentStatus === "HELD" && fee > 0 && <p className="token__fee">{t("classes.fee", { amount: number(fee) })}</p>}
         {currentStatus === "CONFIRMED" && (
           <>
             <p className="token__note token__note--confirmed">{t("application.confirmedNote")}</p>
@@ -193,8 +213,13 @@ function ApplicationView({ holdId, justPaid }: { holdId: string; justPaid: boole
 
       {application.data && <PaymentReceipt application={application.data} />}
 
-      {currentStatus === "HELD" && application.data && studentId && (
+      {canEdit && application.data && studentId && (
         <>
+          {currentStatus === "CONFIRMED" && missing && (
+            <div className="token-missing">
+              <InlineAlert tone="info">{t("application.completeNote")}</InlineAlert>
+            </div>
+          )}
           <ApplicantForm key={application.data.holdId} application={application.data} studentId={studentId} />
           <DocumentUploads application={application.data} studentId={studentId} />
         </>
@@ -203,7 +228,7 @@ function ApplicationView({ holdId, justPaid }: { holdId: string; justPaid: boole
       <div className="token-actions" aria-live="polite">
         {(currentStatus === "HELD" || currentStatus === "EXPIRED") && (
           <div className="token-actions__pay">
-            <Button wide pending={pay.isPending || startPayment.isPending} disabled={!canPay} onClick={onPay}>
+            <Button wide pending={pay.isPending || startPayment.isPending} disabled={!canPay} onClick={() => void onPay()}>
               {t("application.pay")}
             </Button>
             <p className="token-actions__note">{t("application.payNote")}</p>

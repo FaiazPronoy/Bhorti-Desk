@@ -7,22 +7,27 @@ import { Button } from "../../components/Button";
 import { InlineAlert } from "../../components/InlineAlert";
 import { TextField } from "../../components/TextField";
 import { useLanguage } from "../../i18n/LanguageProvider";
-import { en, type MessageKey } from "../../i18n/en";
+import type { MessageKey } from "../../i18n/en";
+import { fieldMessage } from "../../i18n/fieldMessage";
 import { toLatinDigits } from "../student-identity/birthRegistrationNumber";
+import { useStudentId } from "../student-identity/useStudentId";
 
 const emptyForm: Applicant = { studentNameBn: "", studentNameEn: "", dateOfBirth: "", guardianName: "", guardianPhone: "", previousSchool: "" };
 
 export const applicationKey = (holdId: string, studentId: string | null) => ["student", studentId, "application", holdId] as const;
 
-// The server sends a message key for each bad field, so it shows in the chosen language.
-function isMessageKey(value: string): value is MessageKey {
-  return value in en;
-}
-
 export function ApplicantForm({ application, studentId }: { application: ApplicationDetails; studentId: string }) {
   const { t } = useLanguage();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<Applicant>(application.applicant ?? emptyForm);
+  const { students } = useStudentId();
+  const [form, setForm] = useState<Applicant>(() => {
+    if (application.applicant) return application.applicant;
+    // A signed-in guardian already gave the name and the date of birth.
+    const known = students.find((student) => student.birthRegistrationNumber === studentId);
+    if (!known) return emptyForm;
+    const inBangla = /[\u0980-\u09ff]/.test(known.fullName);
+    return { ...emptyForm, dateOfBirth: known.dateOfBirth, studentNameBn: inBangla ? known.fullName : "", studentNameEn: inBangla ? "" : known.fullName };
+  });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const [saved, setSaved] = useState(false);
@@ -40,11 +45,7 @@ export function ApplicantForm({ application, studentId }: { application: Applica
     },
   });
 
-  const errorFor = (field: keyof Applicant) => {
-    const value = fieldErrors[field];
-    if (!value) return undefined;
-    return isMessageKey(value) ? t(value) : value;
-  };
+  const errorFor = (field: keyof Applicant) => fieldMessage(t, fieldErrors[field]);
   const set = (field: keyof Applicant) => (value: string) => {
     setSaved(false);
     setForm((current) => ({ ...current, [field]: value }));

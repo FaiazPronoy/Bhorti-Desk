@@ -19,6 +19,16 @@ export function formatClockTime(iso: string, language: Language): string {
   }).format(new Date(iso));
 }
 
+// "1 Jan 2027" for a plain date such as "2027-01-01", with no time zone in it.
+export function formatDate(date: string, language: Language): string {
+  return new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
 // "10 Nov, 17:42" for the list of applications.
 export function formatDateTime(iso: string, language: Language): string {
   return new Intl.DateTimeFormat(language === "bn" ? "bn-BD" : "en-GB", {

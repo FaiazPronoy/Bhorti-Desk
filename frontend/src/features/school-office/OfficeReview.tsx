@@ -8,7 +8,8 @@ import { Button } from "../../components/Button";
 import { InlineAlert } from "../../components/InlineAlert";
 import { TextField } from "../../components/TextField";
 import { useLanguage } from "../../i18n/LanguageProvider";
-import { en, type MessageKey } from "../../i18n/en";
+import { fieldMessage } from "../../i18n/fieldMessage";
+import { formatDate } from "../../i18n/formatNumber";
 import { classListKey } from "../classes/useClassList";
 
 const officeApplicationsKey = ["office", "applications"] as const;
@@ -44,7 +45,7 @@ export function OfficeReview() {
 }
 
 function ReviewRow({ item }: { item: OfficeApplication }) {
-  const { t, number } = useLanguage();
+  const { t, number, language } = useLanguage();
   const queryClient = useQueryClient();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -57,7 +58,7 @@ function ReviewRow({ item }: { item: OfficeApplication }) {
   };
   const fail = (caught: unknown) => {
     const field = isApiError(caught) ? caught.fieldErrors.reason : undefined;
-    setError(field && field in en ? t(field as MessageKey) : t(errorMessageKey(caught)));
+    setError(fieldMessage(t, field) ?? t(errorMessageKey(caught)));
   };
   const verify = useMutation({ mutationFn: () => admissionApi.verifyApplication(item.holdId), onSuccess: done, onError: fail });
   const reject = useMutation({ mutationFn: () => admissionApi.rejectApplication(item.holdId, reason.trim()), onSuccess: done, onError: fail });
@@ -72,7 +73,10 @@ function ReviewRow({ item }: { item: OfficeApplication }) {
           </p>
           {item.applicant && (
             <p className="application-row__date">
-              {item.applicant.studentNameEn}, {item.applicant.dateOfBirth}, {item.applicant.guardianName}
+              <span lang="en">{item.applicant.studentNameEn}</span>, {formatDate(item.applicant.dateOfBirth, language)}
+              <br />
+              {item.applicant.guardianName}, <span className="mono" translate="no">{item.applicant.guardianPhone}</span>
+              {item.applicant.previousSchool && `, ${item.applicant.previousSchool}`}
             </p>
           )}
           {item.payment && (
