@@ -7,13 +7,11 @@ import { LanguageProvider } from "./i18n/LanguageProvider";
 import { routes } from "./routes";
 import { applyTheme, startingTheme } from "./components/ThemeToggle";
 
-// Onest for Latin text and every number, Baloo Da 2 for Bangla letters only.
+// Onest for Latin text and every number. The Bangla letters come from styles/fonts.css.
 import "@fontsource/onest/latin-400.css";
 import "@fontsource/onest/latin-600.css";
 import "@fontsource/onest/latin-700.css";
-import "@fontsource/baloo-da-2/bengali-400.css";
-import "@fontsource/baloo-da-2/bengali-600.css";
-import "@fontsource/baloo-da-2/bengali-700.css";
+import "./styles/fonts.css";
 import "./styles/global.css";
 
 const queryClient = new QueryClient({

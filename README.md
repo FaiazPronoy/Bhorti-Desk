@@ -84,7 +84,7 @@ All measured on 1 December 2026 on one Windows laptop with Docker Desktop 29.9.2
 
 Every request for one class waits its turn at the class's row lock, so a crowd for one class is served one at a time; that is the price of never overbooking. These numbers come from the laptop above, not from any free hosting plan.
 
-**First load on a phone** (Playwright, 390 px wide, no cache, API answers not counted): 12 requests, 371 KB, of which 176 KB is JavaScript and 180 KB is six self-hosted font files, split by script. The fonts are cached for a year. Lighthouse was not run.
+**First load on a phone** (Playwright, 390 px wide, no cache, API answers not counted): 12 requests, 380 KB, of which 176 KB is JavaScript and 189 KB is six self-hosted font files, split by script. The fonts are cached for a year. Lighthouse was not run.
 
 ---
 
@@ -95,6 +95,7 @@ Every request for one class waits its turn at the class's row lock, so a crowd f
 | API | C#, .NET 10, ASP.NET Core, Dapper with plain SQL, QRCoder (MIT) |
 | Database | PostgreSQL 17 |
 | Web app | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query, React Router |
+| Fonts | Onest, Baloo Da 2, and a renamed subset of Kalpurush by Tanbin Islam Siyam ([licence](frontend/src/fonts/OFL.txt)), all under the SIL Open Font License |
 | Tests | xUnit against a real PostgreSQL, Vitest, Testing Library, k6 |
 | Running it | Docker Compose, nginx, GitHub Actions |
 
