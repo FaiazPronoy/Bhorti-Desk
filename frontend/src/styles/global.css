@@ -31,7 +31,7 @@
     }
   }
 
-  /* A plain cool floor. The ruled lines live only on the sheets that are ruled paper. */
+  /* A cool floor. The ruled lines live only on the sheets that are ruled paper. */
   body {
     margin: 0;
     background-color: var(--paper);
@@ -172,11 +172,37 @@
   flex-direction: column;
 }
 
+/* School pictures in the margins: a building, a bench, books, pencils and letters, drawn
+   in one SVG and used as a mask so the colour follows the theme. */
+.app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--pattern-ink);
+  -webkit-mask-image: url("/school-pattern.svg");
+  mask-image: url("/school-pattern.svg");
+  -webkit-mask-size: 240px 240px;
+  mask-size: 240px 240px;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+}
+
 .main {
   position: relative;
   flex: 1;
   padding-top: var(--space-8);
   padding-bottom: var(--space-16);
+  /* There is no margin on a phone, so the pictures show through a little. On a wide screen
+     the reading column sits on plain paper. */
+  background: color-mix(in srgb, var(--paper) 65%, transparent);
+}
+
+@media (min-width: 1200px) {
+  .main {
+    background: color-mix(in srgb, var(--paper) 94%, transparent);
+  }
 }
 
 .main:focus {
@@ -1516,6 +1542,7 @@
     background: #ffffff;
   }
 
+  .app::before,
   .site-header,
   .server-banner,
   .running-hold,

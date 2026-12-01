@@ -7,6 +7,7 @@
   color-scheme: light;
   --paper: #e8ecf1;
   --paper-rule: #dce6f0;
+  --pattern-ink: rgb(215 38 61 / 0.2);
   --sheet: #ffffff;
   --sheet-soft: #f3f5f8;
   --rule: #cdd5de;
@@ -66,6 +67,7 @@
   color-scheme: dark;
   --paper: #171b20;
   --paper-rule: #2c343d;
+  --pattern-ink: rgb(255 84 104 / 0.18);
   --sheet: #20262d;
   --sheet-soft: #2a3139;
   --rule: #39424c;
