@@ -34,7 +34,7 @@ function AccountBar() {
 
   if (!me.data) {
     return (
-      <div className="student-bar">
+      <div className="student-bar student-bar--plain">
         <div className="student-bar__row">
           <Link to="/login" className="button button--primary">
             <span>{t("students.signInToApply")}</span>
@@ -47,7 +47,7 @@ function AccountBar() {
 
   if (me.data.kind === "STAFF") {
     return (
-      <div className="student-bar">
+      <div className="student-bar student-bar--plain">
         <div className="student-bar__row">
           <span className="student-bar__label">{t("nav.schoolOffice")}</span>
           <button type="button" className="button button--quiet" onClick={signOut}>

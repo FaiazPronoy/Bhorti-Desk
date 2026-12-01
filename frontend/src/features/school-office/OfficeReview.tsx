@@ -93,7 +93,7 @@ function ReviewRow({ item }: { item: OfficeApplication }) {
       {item.review ? (
         <p className={`receipt__review receipt__review--${item.review.decision.toLowerCase()}`}>
           {item.review.decision === "VERIFIED" ? t("review.verified") : t("review.rejectedNote", { reason: item.review.reason ?? "" })}
-          {item.review.refundDue && ` ${t("review.refundDue")}`}
+          {item.review.refundDue && <span className="receipt__refund">{t("review.refundDue")}</span>}
         </p>
       ) : rejecting ? (
         <div className="review-row__reject">

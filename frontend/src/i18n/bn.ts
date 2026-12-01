@@ -290,6 +290,7 @@ export const bn: Record<MessageKey, string> = {
   "slip.status.VERIFIED": "ভর্তি যাচাই হয়েছে",
   "slip.status.REJECTED": "ভর্তি হয়নি",
   "verify.title": "ভর্তির স্লিপ যাচাই",
+  "verify.status": "অবস্থা",
   "verify.real": "এই স্লিপটি আসল।",
   "verify.notAdmitted": "স্লিপটি আসল, তবে এই আবেদনে ভর্তি হয়নি।",
   "verify.invalid": "এই কোড কোনো ভর্তি ডেস্ক স্লিপের নয়। স্লিপটি জাল বা ভুল টাইপ হতে পারে।",

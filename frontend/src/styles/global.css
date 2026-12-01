@@ -353,6 +353,25 @@
   }
 }
 
+/* Signed out, or school office staff: one button and a few words, no box to line up. */
+.student-bar--plain,
+.student-bar--plain .student-bar__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.students-form {
+  margin-top: var(--space-6);
+}
+
+/* The refund line under an office decision. */
+.receipt__refund {
+  display: block;
+}
+
 .student-bar__label {
   font-weight: 600;
   font-size: var(--text-16);

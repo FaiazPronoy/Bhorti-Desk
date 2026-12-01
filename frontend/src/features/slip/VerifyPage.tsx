@@ -41,7 +41,7 @@ export function VerifyPage() {
             </dd>
           </div>
           <div>
-            <dt>{t("payment.state")}</dt>
+            <dt>{t("verify.status")}</dt>
             <dd>{t(`slip.status.${data.admissionStatus}`)}</dd>
           </div>
         </dl>

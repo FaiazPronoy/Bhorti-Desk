@@ -42,7 +42,7 @@ export function PaymentReceipt({ application }: { application: ApplicationDetail
       {review && (
         <p className={`receipt__review receipt__review--${review.decision.toLowerCase()}`}>
           {review.decision === "VERIFIED" ? t("review.verifiedNote") : t("review.rejectedNote", { reason: review.reason ?? "" })}
-          {review.refundDue && ` ${t("review.refundDue")}`}
+          {review.refundDue && <span className="receipt__refund">{t("review.refundDue")}</span>}
         </p>
       )}
     </section>

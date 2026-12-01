@@ -289,6 +289,7 @@ export const en = {
   "slip.status.VERIFIED": "Admission verified",
   "slip.status.REJECTED": "Not admitted",
   "verify.title": "Check an admission slip",
+  "verify.status": "Status",
   "verify.real": "This slip is real.",
   "verify.notAdmitted": "This slip is real, but the application was not admitted.",
   "verify.invalid": "This code does not belong to any Bhorti Desk slip. The slip may be forged or mistyped.",
