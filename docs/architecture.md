@@ -69,7 +69,7 @@ sequenceDiagram
   participant S as Sandbox gateway page
   participant D as PostgreSQL
   G->>A: POST /applications/{id}/payments + Idempotency-Key
-  A->>D: insert payment PENDING (same key returns the same row)
+  A->>D: details saved? insert payment PENDING (same key returns the same row)
   A-->>G: hostedPageUrl
   G->>S: Pay (sandbox)
   S->>A: POST /payments/callback, body + X-Signature (HMAC-SHA256)
@@ -86,15 +86,15 @@ sequenceDiagram
   participant D as PostgreSQL
   W->>D: pg_try_advisory_lock: only one worker runs a round
   loop each class with people waiting
-    W->>D: lock the class row
-    W->>D: free = total - taken
+    W->>D: lock the class row; stop here if the class or its session is closed
+    W->>D: mark holds whose time passed; free = total - taken
     W->>D: first `free` WAITING entries, oldest first
     W->>D: insert a HELD hold for each, mark OFFERED, write the notice
   end
   W->>D: pg_advisory_unlock
 ```
 
-If the worker is not running, the same offer step runs inside every apply and every "my waiting list" request, so nobody waits on a sleeping worker.
+If the worker is not running, the same offer step runs inside every apply and every "my waiting list" request, so nobody waits on a sleeping worker. Each class has its own short transaction: one that is busy or fails is left for the next round and never stops the others.
 
 ## Decisions
 
@@ -110,5 +110,11 @@ With two backends, two workers would offer the same freed seat twice. `pg_try_ad
 ### ADR 4: HMAC for slip codes and payment callbacks
 A slip code is the hold id plus a truncated HMAC of it. Anyone can read it; nobody without the secret can make a new one, and a changed character fails the check. Payment callbacks carry an HMAC of the exact body, compared in constant time, so a forged "paid" message is refused.
 
-### ADR 5: new features on new endpoints
+### ADR 5: what an application needs, and when
+The class's age rule is checked when the details are saved, so the fee can be paid only after that. Documents can come later, because ten minutes is short on a phone; the office cannot verify until the details, the photo and the certificate are all there. The guardian can correct them until the office decides. The hold row is locked while they are saved, so a decision cannot slip in between.
+
+### ADR 6: two staff roles
+Officers review applications and read reports. Admins also run the setup: classes, sessions, fees, accounts and the audit log. Accounts are disabled, never deleted, so every line of the audit log keeps its author.
+
+### ADR 7: new features on new endpoints
 The eight original endpoints are a frozen contract. Sign-in, rate limits and the cooldown are off by default, and every newer feature lives on its own path, so the original tests pass unchanged on default settings.

@@ -10,12 +10,23 @@ First come, first served, with a fair waiting list. However many people apply at
 | **Made by** | Faiaz Abrar Zaman Pronoy |
 | **Docs** | [Architecture](docs/architecture.md), [Security review](docs/security.md) |
 
-| | |
-|---|---|
-| ![Home on a phone, with the session countdown and the register of classes](docs/images/home-phone.png) | ![Application with the seat token, the countdown line, the form and the documents](docs/images/application.png) |
-| ![Admission slip with the photo, the masked number and the QR](docs/images/slip-phone.png) | ![School office dashboard: applications per hour, the funnel and the seats filled per class](docs/images/office-dashboard.png) |
+### For guardians
 
-**Walkthrough** (36 seconds, recorded with Playwright on the real app): the session opens, a guardian applies, fills the form, adds a photo, pays in the sandbox, the stamp lands, the slip with its QR, and the public check.
+| Home | Waiting list | Admission slip |
+|---|---|---|
+| ![Home on a phone, with the session countdown and the register of classes](docs/images/home-phone.png) | ![Waiting list on a phone, third in line](docs/images/waiting-list-phone.png) | ![Admission slip with the photo, the masked number and the QR](docs/images/slip-phone.png) |
+
+![Application with the seat token, the countdown line, the form and the documents](docs/images/application.png)
+
+### For the school office
+
+![School office dashboard: applications per hour, the funnel and the seats filled per class](docs/images/office-dashboard.png)
+
+![Review: the applicant's details and documents, with Verify and Reject](docs/images/office-review.png)
+
+### Walkthrough
+
+Taken with Playwright on the real app: the session opens, a guardian applies, fills the form, adds the documents, pays in the sandbox, the stamp lands, the slip with its QR, and the public check.
 
 ![Walkthrough of one admission, from the session opening to the slip check](docs/images/walkthrough.gif)
 
@@ -24,27 +35,30 @@ First come, first served, with a fair waiting list. However many people apply at
 ## What it does
 
 **For guardians**
-- See whether admission is open, with a countdown on the server's clock
+- See whether admission is open, with a countdown on the server's clock, and each class's fee and age rule before applying
 - Apply with one tap; the seat is held for ten minutes with a live countdown
-- Fill in the student's details and upload a photo and the birth certificate
+- Fill in the student's details and upload a photo and the birth certificate. They can be corrected until the office decides
 - Pay the fee through a sandbox gateway that follows a real flow. No real money moves, and every screen says so
-- Join the waiting list of a full class; a freed seat is offered in order, with its own timer
+- Join the waiting list of a full class; a freed seat is offered in order, with its own timer. Leave the line at any time
 - Print the admission slip, or save it as a PDF; its QR opens a public check page
 - Notices for every step: on hold, two minutes left, paid, verified, rejected, time over, seat offered
 
 **For the school office**
-- Admission sessions with an opening and a closing time
+- Admission sessions with an opening and a closing time, changed or reopened when plans change
 - A fee and an age rule per class (minimum and maximum age on a cut-off date)
-- Review paid applications: look at the documents, verify, or reject with a reason. A rejection frees the seat at once and marks the fee as due for refund
+- Review paid applications: look at the documents, verify, or reject with a reason. An application is verified only when its details and documents are complete. A rejection frees the seat at once and marks the fee as due for refund
 - Edit, close and reopen classes. Seats can go down, but never below the seats in use
 - A dashboard: applications per hour, the funnel, seats filled per class, the waiting lists, sandbox revenue. CSV export
-- An audit log of every office action, filterable and exportable
+- An audit log of every office action, filtered by action and date, and exportable
+- Staff accounts: officers review applications and read reports, admins also run the setup. Disabling an account signs it out everywhere
 
 **Rules that always hold**
 - Held plus confirmed seats never exceed a class's total, from one backend or two
 - Seat counts are counted from the rows, never stored
 - One active application per student per class
 - A payment is taken once, however many times the button or the callback fires
+- The fee is paid only after the student's details pass the class's age rule
+- A class or session that is closed takes no applications and offers no seats
 - The birth registration number is masked to its last four digits everywhere
 - The original eight endpoints answer exactly as the assignment says, with no login, on default settings
 
@@ -52,9 +66,9 @@ First come, first served, with a fair waiting list. However many people apply at
 
 ## Numbers
 
-All measured on 24 and 25 November 2026 on one Windows laptop with Docker Desktop 29.9.2 (8 CPUs, about 3.8 GB for Docker). .NET SDK 10.0.404, Node 22.23.5, PostgreSQL 17.11, nginx 1.29.8, k6 2.4.0.
+All measured on 1 December 2026 on one Windows laptop with Docker Desktop 29.9.2 (8 CPUs, about 3.8 GB for Docker). .NET SDK 10.0.404, Node 22.23.5, PostgreSQL 17.11, nginx 1.29.8, k6 2.4.0.
 
-**Tests.** 99 backend tests against a real PostgreSQL, 47 frontend tests, all passing. The concurrency, stress, two-backend and waiting-list tests passed 20 runs in a row, each on a fresh database. The eight original contract test files are byte for byte the ones submitted for the assignment.
+**Tests.** 132 backend tests against a real PostgreSQL, 67 frontend tests, all passing. The concurrency, stress, two-backend and waiting-list tests passed 20 runs in a row, each on a freshly started PostgreSQL. The eight original contract test files are byte for byte the ones submitted for the assignment.
 
 **Load test** (`loadtest/`). 600 guardians at once, each pressing Apply twice, for the last 10 seats of a class of 50, through nginx in front of two backends:
 
@@ -63,14 +77,14 @@ All measured on 24 and 25 November 2026 on one Windows laptop with Docker Deskto
 | Requests | 1242 |
 | Seats taken in the rush | 10 of 10 |
 | Server errors | 0 |
-| Throughput | 137.7 requests per second |
-| Median wait | 2.74 s |
-| 95th percentile wait | 5.44 s |
+| Throughput | 118.4 requests per second |
+| Median wait | 3.35 s |
+| 95th percentile wait | 6.89 s |
 | SQL check afterwards | 0 classes over their total, 0 students with two live seats |
 
 Every request for one class waits its turn at the class's row lock, so a crowd for one class is served one at a time; that is the price of never overbooking. These numbers come from the laptop above, not from any free hosting plan.
 
-**First load on a phone** (Playwright, 390 px wide, no cache): 4 requests, 178 KB (167 KB of JavaScript), up from 161 KB before the season features. Fonts are self-hosted and split by script. Lighthouse was not run.
+**First load on a phone** (Playwright, 390 px wide, no cache, API answers not counted): 12 requests, 371 KB, of which 176 KB is JavaScript and 180 KB is six self-hosted font files, split by script. The fonts are cached for a year. Lighthouse was not run.
 
 ---
 
@@ -94,7 +108,7 @@ You only need Docker.
 docker compose up
 ```
 
-- App: http://localhost:3000
+- App: http://localhost:3000 (also from a phone on the same network, at this computer's address)
 - API: http://localhost:8080 (try http://localhost:8080/classes)
 - API description: http://localhost:8080/openapi/v1.json
 
@@ -116,10 +130,13 @@ Every value has a default; copy `.env.example` to `.env` to change one.
 | `SIGN_IN_REQUIRED` | `false` | `true`: guardians and staff must sign in. Off keeps the original no-login API |
 | `RATE_LIMITS_ENABLED` | `false` | Limits on sign-in and applying. Turn on for real use |
 | `HOLD_COOLDOWN_SECONDS` | `0` | Wait before re-applying after an unpaid hold ran out |
-| `DEMO_MODE` | `false` | Public demo: a banner, the sign-in code on screen, a daily reset |
-| `PAYMENT_SANDBOX_SECRET`, `SLIP_SECRET` | local value | Secrets for payment callbacks and slip codes. Set both |
+| `DEMO_MODE` | `false` | Public demo: a banner, the sign-in code on screen, sample classes, a daily reset |
+| `PAYMENT_SANDBOX_SECRET`, `SLIP_SECRET` | local value | Secrets for payment callbacks and slip codes. Set both: with sign-in and secure cookies on, the API does not start on the public default |
+| `MAX_ACTIVE_HOLDS_PER_GUARDIAN` | `3` | Unpaid seats one family can hold at once, with sign-in on |
+| `COOKIE_SECURE` | `false` | `true` behind HTTPS |
+| `OTP_LOG_CODES` | `true` | Prints sign-in codes to the log. Set `false` in production |
 | `SEASON_WORKER_SECONDS` | `5` | How often freed seats are offered to the waiting list |
-| `PUBLIC_APP_URL` | the request's origin | Address the slip QR points to |
+| `PUBLIC_APP_URL` | the address in use | Address the slip QR points to |
 
 ### Tests
 
@@ -142,7 +159,7 @@ docker compose -p bhorti-load -f docker-compose.yml -f loadtest/docker-compose.l
 
 - `GET /health`: the database answers
 - `GET /ready`: the database answers and the schema is in place
-- `GET /metrics`: holds created, seat conflicts, waiting-list offers, payment callbacks, since this process started
+- `GET /metrics`: holds created, seat conflicts, waiting-list offers, payment callbacks, since this process started. Not reachable through the website
 - Logs are one JSON object per line; every line written during a request carries its `X-Request-Id`
 
 ---
