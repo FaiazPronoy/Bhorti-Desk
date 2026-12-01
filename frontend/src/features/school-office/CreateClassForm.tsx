@@ -31,10 +31,11 @@ export function CreateClassForm() {
 
   const create = useMutation({
     mutationFn: ({ name, totalSeats }: { name: string; totalSeats: number }) => admissionApi.createClass(name, totalSeats),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: classListKey });
-      void queryClient.invalidateQueries({ queryKey: ["office"] });
-    },
+    // The button stays busy until the lists below show the new class too.
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: classListKey }),
+      queryClient.invalidateQueries({ queryKey: ["office"] }),
+    ]),
   });
 
   // The server checks everything again; this is only so people see mistakes early.

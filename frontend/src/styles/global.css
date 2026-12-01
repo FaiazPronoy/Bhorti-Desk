@@ -23,6 +23,14 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* The header stays on top on a wide screen. A field that gets the focus, or a link
+     target, must not land under it. */
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 128px;
+    }
+  }
+
   /* A plain cool floor. The ruled lines live only on the sheets that are ruled paper. */
   body {
     margin: 0;
@@ -182,8 +190,8 @@
   border-bottom: 1px solid var(--rule-strong);
 }
 
-/* Sticky from tablet width up. On a phone it scrolls away so the page gets the room. */
-@media (min-width: 768px) {
+/* Sticky on a wide screen. On a phone or tablet it scrolls away so the page gets the room. */
+@media (min-width: 1024px) {
   .site-header {
     position: sticky;
     top: 0;
@@ -218,16 +226,16 @@
   display: flex;
   align-items: stretch;
   order: 3;
-  width: 100%;
+  width: calc(100% + var(--space-4));
   overflow-x: auto;
-  margin-inline: calc(var(--space-3) * -1);
+  margin-inline: calc(var(--space-2) * -1);
 }
 
 .nav__link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-2);
   color: var(--ink-soft);
   font-weight: 600;
   font-size: var(--text-16);
@@ -255,6 +263,7 @@
   }
   .nav__link {
     min-height: var(--header-height);
+    padding-inline: var(--space-3);
   }
 }
 
@@ -322,7 +331,7 @@
   padding-block: 0 var(--space-2);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .student-bar {
     display: flex;
     flex-wrap: wrap;
@@ -335,7 +344,7 @@
   display: contents;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .student-bar__row {
     display: flex;
     flex-wrap: wrap;
@@ -389,6 +398,22 @@
   -webkit-text-security: disc;
 }
 
+/* On a phone the saved number, its last four digits and both buttons fit on one line. */
+@media (max-width: 767px) {
+  .student-bar__label {
+    font-size: var(--text-13);
+  }
+
+  .student-bar__input--hidden {
+    flex-basis: 4rem;
+  }
+
+  .student-bar__field .button--quiet {
+    padding-inline: var(--space-1);
+    font-size: var(--text-13);
+  }
+}
+
 .student-bar__input[aria-invalid="true"] {
   border-color: var(--danger);
 }
@@ -432,7 +457,7 @@
   flex-basis: 100%;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .student-bar__more {
     margin-left: auto;
   }
@@ -1909,6 +1934,14 @@
   font-weight: 700;
 }
 
+/* The chart is drawn 640 wide and shrinks on a phone, so its words start larger there. */
+@media (max-width: 767px) {
+  .chart__tick,
+  .chart__value {
+    font-size: 24px;
+  }
+}
+
 .chart__empty {
   color: var(--ink-soft);
 }
@@ -2019,6 +2052,7 @@
 }
 
 .audit__detail {
+  min-width: 10rem;
   overflow-wrap: anywhere;
 }
 

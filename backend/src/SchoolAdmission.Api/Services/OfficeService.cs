@@ -68,7 +68,7 @@ public class OfficeService(AdmissionDatabase database, WaitlistOffers offers)
                 new { classId, name, seats = request.TotalSeats.Value }, transaction);
             // More seats may mean someone in line gets one now.
             await offers.OfferUnderLockAsync(connection, transaction, classId, request.TotalSeats.Value);
-            await AuditLog.WriteAsync(connection, transaction, staff, "CLASS_EDITED", "CLASS", classId.ToString(), $"{name}, {request.TotalSeats} seats");
+            await AuditLog.WriteAsync(connection, transaction, staff, "CLASS_EDITED", "CLASS", classId.ToString(), $"{name}, {request.TotalSeats}");
             await transaction.CommitAsync();
         }
         return await ClassAsync(classId);

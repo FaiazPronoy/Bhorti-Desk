@@ -95,15 +95,14 @@ public class SessionService(AdmissionDatabase database)
         await using (var connection = await database.OpenConnectionAsync())
         await using (var transaction = await connection.BeginTransactionAsync())
         {
-            var sessionExists = await connection.ExecuteScalarAsync<bool>(
-                "select exists (select 1 from admission_sessions where id = @id)", new { id }, transaction);
-            if (!sessionExists) throw AdmissionRuleException.SessionNotFound();
+            var name = await connection.ExecuteScalarAsync<string?>(
+                "select name from admission_sessions where id = @id", new { id }, transaction) ?? throw AdmissionRuleException.SessionNotFound();
 
             // The class row lock, so this waits for any apply in progress on the class.
             var changed = await connection.ExecuteAsync(
                 "update admission_classes set session_id = @id where id = @classId", new { id, classId }, transaction);
             if (changed == 0) throw AdmissionRuleException.ClassNotFound();
-            await AuditLog.WriteAsync(connection, transaction, staff, "SESSION_CLASS_ADDED", "CLASS", classId.Value.ToString(), id.ToString());
+            await AuditLog.WriteAsync(connection, transaction, staff, "SESSION_CLASS_ADDED", "CLASS", classId.Value.ToString(), name);
             await transaction.CommitAsync();
         }
         return await GetAsync(id);
@@ -115,10 +114,12 @@ public class SessionService(AdmissionDatabase database)
         await using (var connection = await database.OpenConnectionAsync())
         await using (var transaction = await connection.BeginTransactionAsync())
         {
+            var name = await connection.ExecuteScalarAsync<string?>(
+                "select name from admission_sessions where id = @id", new { id }, transaction) ?? throw AdmissionRuleException.SessionNotFound();
             var changed = await connection.ExecuteAsync(
                 "update admission_classes set session_id = null where id = @classId and session_id = @id", new { id, classId }, transaction);
             if (changed == 0) throw AdmissionRuleException.ClassNotFound();
-            await AuditLog.WriteAsync(connection, transaction, staff, "SESSION_CLASS_REMOVED", "CLASS", classId.ToString(), id.ToString());
+            await AuditLog.WriteAsync(connection, transaction, staff, "SESSION_CLASS_REMOVED", "CLASS", classId.ToString(), name);
             await transaction.CommitAsync();
         }
         return await GetAsync(id);

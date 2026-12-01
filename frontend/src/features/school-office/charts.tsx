@@ -28,8 +28,8 @@ export function HourlyBars({ hours: counted }: { hours: HourCount[] }) {
   const { t, number, language } = useLanguage();
   const width = 640;
   const height = 180;
-  const top = 12;
-  const bottom = 28;
+  const top = 30;
+  const bottom = 34;
   const max = Math.max(1, ...hours.map((item) => item.applications));
   const step = hours.length > 0 ? width / hours.length : width;
   const barWidth = Math.max(4, Math.min(28, step - 4));

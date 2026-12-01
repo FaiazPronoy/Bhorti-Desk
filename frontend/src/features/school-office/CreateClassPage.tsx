@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { admissionApi } from "../../api/admissionApiClient";
 import { useMe, useResetAccount } from "../account/useAccount";
@@ -29,6 +30,12 @@ export function CreateClassPage() {
   const me = useMe(true);
   const [params] = useSearchParams();
   const staffOnly = signInRequired();
+  // On a phone the rail scrolls sideways, so the open tab is brought into view.
+  const rail = useRef<HTMLElement>(null);
+  const chosen = params.get("tab");
+  useEffect(() => {
+    rail.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [chosen, me.data]);
   if (staffOnly && me.isPending) return null;
   // With sign-in on, only school office staff see the page. The API checks this too.
   if (staffOnly && me.data?.kind !== "STAFF") {
@@ -48,7 +55,7 @@ export function CreateClassPage() {
   // Officers review and read reports. The setup of the school is for admins.
   const isOfficer = me.data?.role === "OFFICER";
   const shownTabs = tabs.filter((item) => !(item.adminOnly && isOfficer));
-  const tab = shownTabs.find((item) => item.id === params.get("tab"))?.id ?? "classes";
+  const tab = shownTabs.find((item) => item.id === chosen)?.id ?? "classes";
   return (
     <section className="page">
       <div className="office-head">
@@ -56,7 +63,7 @@ export function CreateClassPage() {
         {/* With sign-in on, the strip under the header already has this button. */}
         {!staffOnly && me.data?.kind === "STAFF" && <StaffSignOut />}
       </div>
-      <nav className="office-tabs" aria-label={t("officeTabs.label")}>
+      <nav ref={rail} className="office-tabs" aria-label={t("officeTabs.label")}>
         {shownTabs.map((item) => (
           <Link key={item.id} to={`/school-office?tab=${item.id}`} className={`office-tabs__tab ${tab === item.id ? "office-tabs__tab--active" : ""}`} aria-current={tab === item.id ? "page" : undefined}>
             {t(item.label)}

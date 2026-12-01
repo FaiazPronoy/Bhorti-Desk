@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { admissionApi, type AuditFilter } from "../../api/admissionApiClient";
+import type { AuditEntry } from "../../api/apiTypes";
 import { TextField } from "../../components/TextField";
 import { useLanguage } from "../../i18n/LanguageProvider";
 import { en, type MessageKey } from "../../i18n/en";
@@ -22,7 +23,7 @@ function startOfDay(date: string, dayOffset = 0): string {
 }
 
 export function OfficeAudit() {
-  const { t, language } = useLanguage();
+  const { t, language, number } = useLanguage();
   const [action, setAction] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -36,6 +37,12 @@ export function OfficeAudit() {
   const targetName = (name: string) => {
     const key = `audit.target.${name}`;
     return key in en ? t(key as MessageKey) : name;
+  };
+
+  const detailText = (entry: AuditEntry) => {
+    if (entry.action === "DOCUMENT_VIEWED") return t(entry.detail === "PHOTO" ? "document.photo" : "document.certificate");
+    const fee = entry.action === "CLASS_RULES_SAVED" ? /^fee (\d+)$/.exec(entry.detail ?? "") : null;
+    return fee ? t("classes.fee", { amount: number(Number(fee[1])) }) : entry.detail;
   };
 
   return (
@@ -82,7 +89,7 @@ export function OfficeAudit() {
                     <td>
                       {targetName(entry.targetType)} <span className="mono">{entry.targetId.slice(-6)}</span>
                     </td>
-                    <td className="audit__detail">{entry.detail}</td>
+                    <td className="audit__detail">{detailText(entry)}</td>
                   </tr>
                 ))}
               </tbody>
