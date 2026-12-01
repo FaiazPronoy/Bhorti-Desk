@@ -101,7 +101,7 @@ function SessionRow({ session }: { session: AdmissionSession }) {
             <label className="sr-only" htmlFor={`add-class-${session.id}`}>
               {t("office.sessionAddClass")}
             </label>
-            <select id={`add-class-${session.id}`} className="field__input field__select" value={classId} onChange={(event) => setClassId(event.target.value)}>
+            <select id={`add-class-${session.id}`} className="field__input field__select" value={classId} disabled={attach.isPending} onChange={(event) => setClassId(event.target.value)}>
               <option value="">{t("office.sessionChooseClass")}</option>
               {available.map((item) => (
                 <option key={item.id} value={item.id}>
